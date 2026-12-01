@@ -1,0 +1,25 @@
+# Codemagic build config — Little Words Adventure
+# Builds the Android debug APK in the cloud (this VM cannot download Gradle
+# dependencies). Connect the project repo to Codemagic and this file is picked
+# up automatically. No secrets in this file.
+workflows:
+  android-debug:
+    name: Android debug APK
+    max_build_duration: 60
+    environment:
+      flutter: 3.50.1
+      java: 17
+      android_signing: []
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.pub-cache
+    scripts:
+      - name: Get dependencies
+        script: flutter pub get
+      - name: Analyze
+        script: flutter analyze
+      - name: Build debug APK
+        script: flutter build apk --debug
+    artifacts:
+      - build/app/outputs/flutter-apk/app-debug.apk
