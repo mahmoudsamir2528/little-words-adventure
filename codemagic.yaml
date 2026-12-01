@@ -9,10 +9,10 @@ workflows:
     environment:
       flutter: 3.50.1
       java: 17
-  cache:
-  cache_paths:
-    - ~/.gradle/caches
-    - ~/.pub-cache
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.pub-cache
     scripts:
       - name: Get dependencies
         script: flutter pub get
