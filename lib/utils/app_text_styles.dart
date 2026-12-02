@@ -49,6 +49,15 @@ class AppTextStyles {
     fontSize: 20,
     fontWeight: FontWeight.w800,
     color: Colors.white,
+    // A whisper of shadow keeps bold white labels crisp on coloured
+    // buttons instead of washing out at the edges.
+    shadows: [
+      Shadow(
+        color: Color(0x40000000),
+        blurRadius: 2,
+        offset: Offset(0, 1),
+      ),
+    ],
   );
 
   static const TextStyle speechBubble = TextStyle(

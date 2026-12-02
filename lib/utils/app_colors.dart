@@ -31,7 +31,12 @@ class AppColors {
   static const Color calmPink = Color(0xFFF6CBD8);
   static const Color calmCream = Color(0xFFFBF6EC);
 
-  // --- Island colours (one per mini-game) ---
+  // --- High-contrast button colours ---
+  // Deep warm orange for the Sticker Book button: bold white text on
+  // this tone is ~5:1 contrast, so the label stays crisp for young
+  // eyes (and parents) instead of washing out on bright yellow.
+  static const Color stickerOrange = Color(0xFFC2410C);
+  static const Color stickerOrangeCalm = Color(0xFF9A3412);
   static const Color lagoon = Color(0xFF4FB3E3); // Letter Lagoon (blue)
   static const Color woods = Color(0xFF58B368); // Word Woods (green)
   static const Color lake = Color(0xFF2EC4B6); // Listening Lake (teal)

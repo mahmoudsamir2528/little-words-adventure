@@ -13,15 +13,18 @@ import '../utils/constants.dart';
 import '../widgets/big_button.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/progress_bar.dart';
+import '../widgets/world_decor.dart';
+import 'abc_playground.dart';
 import 'parents_screen.dart';
 import 'sticker_book.dart';
+import 'words_world.dart';
 
 /// The world map — the app's home screen.
 ///
 /// Four island cards (the mini-games), Finn the Fox greeting the child,
 /// a star progress bar, the Sticker Book, and the Grown-Ups Corner
-/// (press-and-hold gate). Games are Steps 2b/2c, so tapping an island
-/// shows a friendly "Coming soon" state for now.
+/// (press-and-hold gate). Letter Lagoon and Word Woods are playable
+/// (Step 2b); Listening Lake and Color Cove are still coming soon.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -58,6 +61,22 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onIslandTap(_Island island) {
     final AudioService audio = context.read<AudioService>();
     audio.playPop();
+    if (island.id == AppConstants.gameAbc) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const AbcPlaygroundScreen(),
+        ),
+      );
+      return;
+    }
+    if (island.id == AppConstants.gameWords) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const WordsWorldScreen(),
+        ),
+      );
+      return;
+    }
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -109,75 +128,93 @@ class _HomeScreenState extends State<HomeScreen> {
             colors: AppColors.backgroundGradient(calm),
           ),
         ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(context, calm),
-              const SizedBox(height: 8),
-              _buildFinnRow(calm),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: StarProgressBar(
-                  stars: totalStars,
-                  nextMilestone: _nextMilestone(totalStars),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: GridView.count(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: 1.25,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: _islands
-                        .map((island) => _IslandCard(
-                              island: island,
-                              calm: calm,
-                              onTap: () => _onIslandTap(island),
-                            ))
-                        .toList(),
+        child: Stack(
+          children: [
+            // Gentle adventure-world sky: sun, clouds and grass hills
+            // painted behind the content (never interactive).
+            Positioned.fill(
+              child: IgnorePointer(child: HomeSkyDecor(calm: calm)),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 120,
+              child: IgnorePointer(child: HomeHillsDecor(calm: calm)),
+            ),
+            SafeArea(
+              child: Column(
+                children: [
+                  _buildHeader(context, calm),
+                  const SizedBox(height: 8),
+                  _buildFinnRow(calm),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: StarProgressBar(
+                      stars: totalStars,
+                      nextMilestone: _nextMilestone(totalStars),
+                    ),
                   ),
-                ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: BigButton(
-                        label: 'My Sticker Book',
-                        icon: Icons.star_rounded,
-                        color: calm ? AppColors.calmSunny : AppColors.sunny,
-                        onPressed: () {
-                          context.read<AudioService>().playPop();
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const StickerBookScreen(),
-                            ),
-                          );
-                        },
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: GridView.count(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        childAspectRatio: 1.18,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: _islands
+                            .map((island) => _IslandCard(
+                                  island: island,
+                                  calm: calm,
+                                  onTap: () => _onIslandTap(island),
+                                ))
+                            .toList(),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    _HoldToOpenButton(
-                      onOpen: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const ParentsScreen(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: BigButton(
+                            label: 'My Sticker Book',
+                            icon: Icons.star_rounded,
+                            color: calm
+                                ? AppColors.stickerOrangeCalm
+                                : AppColors.stickerOrange,
+                            onPressed: () {
+                              context.read<AudioService>().playPop();
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const StickerBookScreen(),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
+                        ),
+                        const SizedBox(width: 12),
+                        _HoldToOpenButton(
+                          onOpen: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ParentsScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -272,13 +309,11 @@ class _Island {
     required this.id,
     required this.title,
     required this.subtitle,
-    required this.emoji,
   });
 
   final String id;
   final String title;
   final String subtitle;
-  final String emoji;
 }
 
 const List<_Island> _islands = [
@@ -286,25 +321,21 @@ const List<_Island> _islands = [
     id: AppConstants.gameAbc,
     title: 'Letter Lagoon',
     subtitle: 'ABC & Phonics',
-    emoji: '🔤',
   ),
   _Island(
     id: AppConstants.gameWords,
     title: 'Word Woods',
     subtitle: 'Animals, Colors & More',
-    emoji: '🌳',
   ),
   _Island(
     id: AppConstants.gameListen,
     title: 'Listening Lake',
     subtitle: 'Listen & Tap',
-    emoji: '👂',
   ),
   _Island(
     id: AppConstants.gameDiscovery,
     title: 'Color Cove',
     subtitle: 'Colors & Shapes',
-    emoji: '🎨',
   ),
 ];
 
@@ -326,8 +357,14 @@ class _IslandCard extends StatefulWidget {
 class _IslandCardState extends State<_IslandCard> {
   double _scale = 1.0;
 
+  bool get _isLocked =>
+      widget.island.id != AppConstants.gameAbc &&
+      widget.island.id != AppConstants.gameWords;
+
   @override
   Widget build(BuildContext context) {
+    final Color base = AppColors.islandColor(widget.island.id, widget.calm);
+    final Color deep = Color.lerp(base, Colors.black, 0.16) ?? base;
     return GestureDetector(
       onTapDown: (_) => setState(() => _scale = 0.94),
       onTapUp: (_) => setState(() => _scale = 1.0),
@@ -338,7 +375,11 @@ class _IslandCardState extends State<_IslandCard> {
         duration: const Duration(milliseconds: 120),
         child: Container(
           decoration: BoxDecoration(
-            color: AppColors.islandColor(widget.island.id, widget.calm),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [base, deep],
+            ),
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
@@ -348,14 +389,84 @@ class _IslandCardState extends State<_IslandCard> {
               ),
             ],
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(
             children: [
-              Text(widget.island.emoji, style: const TextStyle(fontSize: 46)),
-              const SizedBox(height: 6),
-              Text(widget.island.title, style: AppTextStyles.islandTitle),
-              Text(widget.island.subtitle,
-                  style: AppTextStyles.islandSubtitle),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IslandScene(
+                      islandId: widget.island.id,
+                      baseColor: base,
+                      height: 58,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.island.title,
+                      style: AppTextStyles.islandTitle.copyWith(
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 3,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    Text(
+                      widget.island.subtitle,
+                      style: AppTextStyles.islandSubtitle.copyWith(
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 3,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+              if (_isLocked)
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.lock_rounded,
+                            size: 13, color: AppColors.ink),
+                        SizedBox(width: 4),
+                        Text(
+                          'Soon',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

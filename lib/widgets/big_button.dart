@@ -8,12 +8,17 @@ import '../utils/constants.dart';
 /// Minimum height is [AppConstants.minTouchTarget] (72dp) so it is easy
 /// to hit. Uses a solid cheerful colour, bold white text, and a soft
 /// shadow. The press feedback comes from the built-in Material ripple.
+///
+/// Contrast note: always pair [color] with [textColor] so the label
+/// stays readable — white text needs a deep tone (e.g. the Sticker
+/// Book's deep orange), never a pale yellow.
 class BigButton extends StatelessWidget {
   const BigButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.color = const Color(0xFFFF8A65),
+    this.textColor = Colors.white,
     this.icon,
     this.height = AppConstants.minTouchTarget,
     this.width,
@@ -22,6 +27,10 @@ class BigButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
   final Color color;
+
+  /// Label/icon colour. Defaults to white; use a dark tone when the
+  /// button [color] is light (e.g. pale yellow).
+  final Color textColor;
   final IconData? icon;
   final double height;
   final double? width;
@@ -35,7 +44,7 @@ class BigButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Colors.white,
+          foregroundColor: textColor,
           elevation: 4,
           shadowColor: Colors.black.withValues(alpha: 0.20),
           shape: RoundedRectangleBorder(
@@ -48,13 +57,13 @@ class BigButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 28, color: Colors.white),
+              Icon(icon, size: 28, color: textColor),
               const SizedBox(width: 10),
             ],
             Flexible(
               child: Text(
                 label,
-                style: AppTextStyles.button,
+                style: AppTextStyles.button.copyWith(color: textColor),
                 textAlign: TextAlign.center,
               ),
             ),
