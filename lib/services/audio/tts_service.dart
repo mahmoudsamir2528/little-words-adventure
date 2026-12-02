@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Thin wrapper around flutter_tts with child-friendly defaults.
@@ -7,6 +9,12 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// - Slightly higher pitch (1.2) for a warm, friendly voice.
 /// - Calm mode: even slower and a touch softer.
 ///
+/// [speakAndWait] is designed to be called only by `SpeechQueue`, one
+/// utterance at a time. It never stops an utterance to make room for
+/// the next one. Completion is signalled by whichever arrives first:
+/// flutter_tts' awaited speak future or its completion/cancel/error
+/// handler. The queue supplies a generous timeout as a final guard.
+///
 /// All calls are guarded: a missing TTS engine (e.g. on Linux) must
 /// never crash the app — errors are swallowed silently.
 class TtsService {
@@ -15,10 +23,19 @@ class TtsService {
   final FlutterTts _tts = FlutterTts();
   bool _calmMode;
   bool _ready = false;
+  bool _speaking = false;
+  bool _calmSettingsPending = false;
+  Completer<void>? _activeCompleter;
+
+  bool get isSpeaking => _speaking;
 
   /// Configure the engine. Safe to call more than once.
   Future<void> init() async {
     try {
+      _tts.setCompletionHandler(_finishActive);
+      _tts.setCancelHandler(_finishActive);
+      _tts.setErrorHandler((_) => _finishActive());
+      await _tts.awaitSpeakCompletion(true);
       await _tts.setLanguage('en-US');
       await _applyVoiceSettings();
       _ready = true;
@@ -38,36 +55,78 @@ class TtsService {
     }
   }
 
-  /// Update calm mode and re-apply voice settings.
+  /// Update calm mode without disturbing an utterance in progress.
+  ///
+  /// Changing rate/pitch on some engines mutates the active utterance,
+  /// so while speech is playing the new settings are deferred until
+  /// that phrase has completely finished.
   Future<void> setCalmMode(bool calmMode) async {
     _calmMode = calmMode;
-    if (_ready) {
-      await _applyVoiceSettings();
+    if (!_ready) return;
+    if (_speaking) {
+      _calmSettingsPending = true;
+      return;
+    }
+    await _applyVoiceSettings();
+  }
+
+  void _finishActive() {
+    final Completer<void>? completer = _activeCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
     }
   }
 
-  /// Speak [text], stopping anything currently being spoken first.
-  Future<void> speak(String text) async {
+  /// Speak [text] and complete only when the utterance finishes.
+  ///
+  /// The caller must serialize requests (SpeechQueue does). Unlike the
+  /// old implementation, this does not call stop() first: stopping was
+  /// the direct cause of praise and words being clipped mid-phrase.
+  Future<void> speakAndWait(String text) async {
     if (!_ready || text.trim().isEmpty) return;
+
+    final Completer<void> completer = Completer<void>();
+    _activeCompleter = completer;
+    _speaking = true;
     try {
-      await _tts.stop();
-      await _tts.speak(text);
+      final Future<dynamic> platformFuture = _tts.speak(text);
+      unawaited(
+        platformFuture.then<void>(
+          (_) => _finishActive(),
+          onError: (_) => _finishActive(),
+        ),
+      );
+      await completer.future;
     } catch (_) {
       // Ignore TTS errors — the game must keep working without voice.
+    } finally {
+      _speaking = false;
+      if (identical(_activeCompleter, completer)) {
+        _activeCompleter = null;
+      }
+      if (_calmSettingsPending) {
+        _calmSettingsPending = false;
+        await _applyVoiceSettings();
+      }
     }
   }
 
-  /// Stop any speech immediately.
+  /// Stop speech immediately. Reserved for explicit mute/dispose and
+  /// the queue's stale-utterance timeout fallback.
   Future<void> stop() async {
-    if (!_ready) return;
+    if (!_ready) {
+      _finishActive();
+      return;
+    }
     try {
       await _tts.stop();
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _finishActive();
+    }
   }
 
   Future<void> dispose() async {
-    try {
-      await _tts.stop();
-    } catch (_) {}
+    await stop();
   }
 }

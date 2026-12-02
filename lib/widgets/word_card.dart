@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../utils/app_text_styles.dart';
+import 'illustration.dart';
 
-/// A big tappable card showing one word (emoji illustration + label).
+/// A big tappable card showing one word (illustration + label).
 ///
-/// Used by the word games in Steps 2b/2c. Tapping gives a gentle
-/// squash-and-release bounce. The illustration is an emoji for now;
-/// [imageAsset] replaces it when real word art is added.
+/// Kept geometrically consistent with [WordTile]: fixed illustration
+/// and label slots, exact centering, and an emoji fallback in the
+/// same square if artwork cannot load.
 class WordCard extends StatefulWidget {
   const WordCard({
     super.key,
@@ -37,6 +38,7 @@ class _WordCardState extends State<WordCard> {
 
   @override
   Widget build(BuildContext context) {
+    final double illustrationSize = widget.size * 0.68;
     return GestureDetector(
       onTapDown: (_) => _pressDown(),
       onTapUp: (_) => _pressUp(),
@@ -48,6 +50,7 @@ class _WordCardState extends State<WordCard> {
         child: Container(
           width: widget.size,
           height: widget.size + 44,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             color: widget.color,
             borderRadius: BorderRadius.circular(28),
@@ -61,31 +64,35 @@ class _WordCardState extends State<WordCard> {
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.imageAsset != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.asset(
-                    widget.imageAsset!,
-                    width: widget.size * 0.6,
-                    height: widget.size * 0.6,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Text(
-                      widget.emoji,
-                      style: TextStyle(fontSize: widget.size * 0.45),
+              SizedBox(
+                height: illustrationSize,
+                child: Center(
+                  child: SoftIllustration(
+                    assetPath: widget.imageAsset,
+                    fallbackEmoji: widget.emoji,
+                    size: illustrationSize,
+                    borderRadius: illustrationSize * 0.28,
+                    semanticsLabel: widget.word,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 28,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      widget.word,
+                      style: AppTextStyles.body.copyWith(height: 1.0),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
                     ),
                   ),
-                )
-              else
-                Text(
-                  widget.emoji,
-                  style: TextStyle(fontSize: widget.size * 0.5),
                 ),
-              const SizedBox(height: 6),
-              Text(
-                widget.word,
-                style: AppTextStyles.body,
-                textAlign: TextAlign.center,
               ),
             ],
           ),

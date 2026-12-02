@@ -357,6 +357,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
   String _praise = '';
   final List<String> _newStickers = [];
   Timer? _revertTimer;
+  AudioService? _audioService;
 
   Color get _categoryColor => Color(widget.category.colorValue);
   Color get _categoryDeep =>
@@ -366,7 +367,16 @@ class _WordGridScreenState extends State<_WordGridScreen> {
   ProgressService get _progress => context.read<ProgressService>();
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioService = context.read<AudioService>();
+  }
+
+  @override
   void dispose() {
+    // Drop only a stale queued prompt; praise already speaking is
+    // allowed to finish instead of being clipped by navigation.
+    _audioService?.clearPendingSpeech();
     _revertTimer?.cancel();
     super.dispose();
   }
@@ -410,7 +420,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
     });
     _audio.playStar();
     Future<void>.delayed(gentleDuration(900, calm), () {
-      if (mounted) _audio.speak('You found them all!');
+      if (mounted) _audio.speakPraise('You found them all!');
     });
     Future<void>.delayed(gentleDuration(1700, calm), () {
       if (mounted) {
@@ -492,7 +502,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
       if (!mounted) return;
       _newStickers.addAll(unlocked);
       Future<void>.delayed(gentleDuration(900, calm), () {
-        if (mounted) _audio.speak(_praise);
+        if (mounted) _audio.speakPraise(_praise);
       });
       Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
@@ -509,7 +519,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
     } else {
       setState(() => _hintCount += 1);
       _audio.playPop();
-      _audio.speak('Try again! You can do it!');
+      _audio.speakPraise('Try again! You can do it!');
       _setFinn(MascotExpression.encourage, revertAfterMs: 1800);
     }
   }
@@ -693,7 +703,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
-        childAspectRatio: 0.98,
+        mainAxisExtent: 186,
       ),
       itemCount: widget.category.words.length,
       itemBuilder: (context, index) {
@@ -716,7 +726,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
-        childAspectRatio: 0.98,
+        mainAxisExtent: 186,
       ),
       itemCount: _options.length,
       itemBuilder: (context, index) {

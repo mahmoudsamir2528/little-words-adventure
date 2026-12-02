@@ -124,81 +124,109 @@ class _HomeScreenState extends State<HomeScreen> {
               child: IgnorePointer(child: HomeHillsDecor(calm: calm)),
             ),
             SafeArea(
-              child: Column(
-                children: [
-                  _buildHeader(context, calm),
-                  const SizedBox(height: 8),
-                  _buildFinnRow(calm),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: StarProgressBar(
-                      stars: totalStars,
-                      nextMilestone: _nextMilestone(totalStars),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: GridView.count(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 14,
-                        childAspectRatio: 1.18,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: _islands
-                            .map(
-                              (island) => _IslandCard(
-                                island: island,
-                                calm: calm,
-                                onTap: () => _onIslandTap(island),
-                              ),
-                            )
-                            .toList(),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    children: [
+                      _buildHeader(context, calm),
+                      const SizedBox(height: 8),
+                      _buildFinnRow(calm),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: StarProgressBar(
+                          stars: totalStars,
+                          nextMilestone: _nextMilestone(totalStars),
+                        ),
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: BigButton(
-                            label: 'My Sticker Book',
-                            icon: Icons.star_rounded,
-                            color: calm
-                                ? AppColors.stickerOrangeCalm
-                                : AppColors.stickerOrange,
-                            onPressed: () {
-                              context.read<AudioService>().playPop();
-                              Navigator.of(context).push(
-                                GentlePageRoute<void>(
-                                  page: const StickerBookScreen(),
-                                  calm: calm,
-                                ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              // Exact two-row geometry: the card height is
+                              // derived from the space actually available,
+                              // with a floor that keeps the circular icon,
+                              // title, and subtitle slots from overlapping.
+                              // Very short windows can scroll rather than
+                              // squeezing or clipping the cards.
+                              final double cardExtent =
+                                  ((constraints.maxHeight - 14) / 2)
+                                      .clamp(140.0, 188.0)
+                                      .toDouble();
+                              final double iconSize = (cardExtent - 78)
+                                  .clamp(58.0, 88.0)
+                                  .toDouble();
+                              final bool fits =
+                                  (cardExtent * 2) + 14 <=
+                                  constraints.maxHeight;
+                              return GridView.count(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 14,
+                                crossAxisSpacing: 14,
+                                mainAxisExtent: cardExtent,
+                                physics: fits
+                                    ? const NeverScrollableScrollPhysics()
+                                    : const ClampingScrollPhysics(),
+                                children: _islands
+                                    .map(
+                                      (island) => _IslandCard(
+                                        island: island,
+                                        calm: calm,
+                                        iconSize: iconSize,
+                                        onTap: () => _onIslandTap(island),
+                                      ),
+                                    )
+                                    .toList(),
                               );
                             },
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        _HoldToOpenButton(
-                          onOpen: () {
-                            Navigator.of(context).push(
-                              GentlePageRoute<void>(
-                                page: const ParentsScreen(),
-                                calm: calm,
-                              ),
-                            );
-                          },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: BigButton(
+                                label: 'My Sticker Book',
+                                icon: Icons.star_rounded,
+                                color: calm
+                                    ? AppColors.stickerOrangeCalm
+                                    : AppColors.stickerOrange,
+                                onPressed: () {
+                                  context.read<AudioService>().playPop();
+                                  Navigator.of(context).push(
+                                    GentlePageRoute<void>(
+                                      page: const StickerBookScreen(),
+                                      calm: calm,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            _HoldToOpenButton(
+                              onOpen: () {
+                                Navigator.of(context).push(
+                                  GentlePageRoute<void>(
+                                    page: const ParentsScreen(),
+                                    calm: calm,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -326,11 +354,13 @@ class _IslandCard extends StatefulWidget {
   const _IslandCard({
     required this.island,
     required this.calm,
+    required this.iconSize,
     required this.onTap,
   });
 
   final _Island island;
   final bool calm;
+  final double iconSize;
   final VoidCallback onTap;
 
   @override
@@ -353,6 +383,8 @@ class _IslandCardState extends State<_IslandCard> {
         scale: _scale,
         duration: const Duration(milliseconds: 120),
         child: Container(
+          width: double.infinity,
+          height: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -368,49 +400,73 @@ class _IslandCardState extends State<_IslandCard> {
               ),
             ],
           ),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IslandHeroBanner(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: widget.iconSize,
+                  child: Center(
+                    child: IslandHeroBanner(
                       islandId: widget.island.id,
                       baseColor: base,
-                      height: 58,
+                      height: widget.iconSize,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.island.title,
-                      style: AppTextStyles.islandTitle.copyWith(
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x40000000),
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    Text(
-                      widget.island.subtitle,
-                      style: AppTextStyles.islandSubtitle.copyWith(
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x40000000),
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 30,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        widget.island.title,
+                        style: AppTextStyles.islandTitle.copyWith(
+                          height: 1.0,
+                          shadows: const [
+                            Shadow(
+                              color: Color(0x40000000),
+                              blurRadius: 3,
+                              offset: Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 22,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        widget.island.subtitle,
+                        style: AppTextStyles.islandSubtitle.copyWith(
+                          height: 1.0,
+                          shadows: const [
+                            Shadow(
+                              color: Color(0x40000000),
+                              blurRadius: 3,
+                              offset: Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

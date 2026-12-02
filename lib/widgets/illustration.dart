@@ -6,8 +6,9 @@ import '../utils/app_colors.dart';
 ///
 /// Generated artwork is decorative learning support, never a single
 /// point of failure: if an asset is missing or cannot decode, the
-/// familiar emoji appears in exactly the same space instead of a
-/// broken-image box.
+/// familiar emoji appears in exactly the same fixed square instead of
+/// a broken-image box. Both paths are explicitly centered so emoji
+/// baseline metrics cannot make a tile look off-centre.
 class SoftIllustration extends StatelessWidget {
   const SoftIllustration({
     super.key,
@@ -32,10 +33,18 @@ class SoftIllustration extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       color: backgroundColor,
-      child: Text(
-        fallbackEmoji,
-        style: TextStyle(fontSize: size * 0.72, height: 1.0),
-        textAlign: TextAlign.center,
+      child: SizedBox(
+        width: size * 0.82,
+        height: size * 0.82,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          child: Text(
+            fallbackEmoji,
+            style: TextStyle(fontSize: size * 0.72, height: 1.0),
+            textAlign: TextAlign.center,
+          ),
+        ),
       ),
     );
   }
@@ -50,6 +59,7 @@ class SoftIllustration extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
+            alignment: Alignment.center,
             semanticLabel: semanticsLabel,
             errorBuilder: (context, error, stackTrace) => _fallback(),
           );
@@ -57,6 +67,7 @@ class SoftIllustration extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(borderRadius),
@@ -71,7 +82,7 @@ class SoftIllustration extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius - 3),
-        child: content,
+        child: SizedBox(width: size, height: size, child: content),
       ),
     );
   }

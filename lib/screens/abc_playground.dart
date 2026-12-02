@@ -56,6 +56,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   String _praise = '';
   final List<String> _newStickers = [];
   Timer? _revertTimer;
+  AudioService? _audioService;
   bool _welcomed = false;
 
   @override
@@ -72,7 +73,16 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioService = context.read<AudioService>();
+  }
+
+  @override
   void dispose() {
+    // Drop only a stale queued prompt; praise already speaking is
+    // allowed to finish instead of being clipped by navigation.
+    _audioService?.clearPendingSpeech();
     _revertTimer?.cancel();
     super.dispose();
   }
@@ -170,7 +180,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
       if (!mounted) return;
       _newStickers.addAll(unlocked);
       Future<void>.delayed(gentleDuration(900, calm), () {
-        if (mounted) _audio.speak(_praise);
+        if (mounted) _audio.speakPraise(_praise);
       });
       Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
@@ -187,7 +197,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     } else {
       setState(() => _hintCount += 1);
       _audio.playPop();
-      _audio.speak('Try again! You can do it!');
+      _audio.speakPraise('Try again! You can do it!');
       _setFinn(MascotExpression.encourage, revertAfterMs: 1800);
     }
   }
@@ -285,24 +295,29 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
       ),
       body: Stack(
         children: [
-          Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: IslandHeroBanner(
-                  islandId: AppConstants.gameAbc,
-                  baseColor: accent,
-                ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: IslandHeroBanner(
+                      islandId: AppConstants.gameAbc,
+                      baseColor: accent,
+                    ),
+                  ),
+                  _buildFinnRow(),
+                  const SizedBox(height: 10),
+                  _buildModeToggle(accent),
+                  const SizedBox(height: 10),
+                  if (_mode == _AbcMode.explore)
+                    Expanded(child: _buildExplore(accent, accentDeep))
+                  else
+                    Expanded(child: _buildFind(accent, accentDeep)),
+                ],
               ),
-              _buildFinnRow(),
-              const SizedBox(height: 10),
-              _buildModeToggle(accent),
-              const SizedBox(height: 10),
-              if (_mode == _AbcMode.explore)
-                Expanded(child: _buildExplore(accent, accentDeep))
-              else
-                Expanded(child: _buildFind(accent, accentDeep)),
-            ],
+            ),
           ),
           if (_celebrating) CelebrationOverlay(praise: _praise, calm: calm),
         ],
@@ -380,23 +395,32 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-            ),
-            itemCount: alphabetWords.length,
-            itemBuilder: (context, index) {
-              final LetterWord letterWord = alphabetWords[index];
-              return _LetterTile(
-                letter: letterWord.letter,
-                emoji: letterWord.emoji,
-                selected: _selected == letterWord,
-                accent: accent,
-                accentDeep: accentDeep,
-                onTap: () => _onLetterTap(letterWord),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final int columns = constraints.maxWidth >= 640
+                  ? 6
+                  : constraints.maxWidth >= 480
+                  ? 5
+                  : 4;
+              return GridView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                ),
+                itemCount: alphabetWords.length,
+                itemBuilder: (context, index) {
+                  final LetterWord letterWord = alphabetWords[index];
+                  return _LetterTile(
+                    letter: letterWord.letter,
+                    emoji: letterWord.emoji,
+                    selected: _selected == letterWord,
+                    accent: accent,
+                    accentDeep: accentDeep,
+                    onTap: () => _onLetterTap(letterWord),
+                  );
+                },
               );
             },
           ),
@@ -434,7 +458,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
               crossAxisCount: 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,
-              childAspectRatio: 1.15,
+              mainAxisExtent: 190,
             ),
             itemCount: _options.length,
             itemBuilder: (context, index) {
@@ -533,7 +557,8 @@ class _LetterHero extends StatelessWidget {
       builder: (context, value, child) =>
           Transform.scale(scale: value, child: child),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        height: 148,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(28),
@@ -545,44 +570,124 @@ class _LetterHero extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          children: [
-            Text(
-              letterWord.letter,
-              style: TextStyle(
-                fontSize: 84,
-                fontWeight: FontWeight.w900,
-                color: accentDeep,
-                height: 1.0,
-              ),
-            ),
-            const SizedBox(width: 18),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SoftIllustration(
-                    assetPath: letterWord.imageAsset,
-                    fallbackEmoji: letterWord.emoji,
-                    size: 76,
-                    borderRadius: 24,
-                    semanticsLabel: letterWord.word,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double letterSlotWidth = constraints.maxWidth < 340 ? 78 : 96;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: letterSlotWidth,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        letterWord.letter,
+                        style: TextStyle(
+                          fontSize: 84,
+                          fontWeight: FontWeight.w900,
+                          color: accentDeep,
+                          height: 1.0,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    letterWord.word,
-                    style: AppTextStyles.heading,
-                    textAlign: TextAlign.left,
+                ),
+                Container(
+                  width: 2,
+                  margin: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  Text(
-                    'Sound: ${letterWord.phonics}',
-                    style: AppTextStyles.caption,
+                ),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 58,
+                        child: Center(
+                          child: SoftIllustration(
+                            assetPath: letterWord.imageAsset,
+                            fallbackEmoji: letterWord.emoji,
+                            size: 58,
+                            borderRadius: 18,
+                            semanticsLabel: letterWord.word,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        height: 30,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.center,
+                            child: Text(
+                              letterWord.word,
+                              style: AppTextStyles.heading.copyWith(
+                                height: 1.0,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        height: 28,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.volume_up_rounded,
+                                  size: 18,
+                                  color: accentDeep,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      letterWord.phonics,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: accentDeep,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.0,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -621,36 +726,91 @@ class _LetterTileState extends State<_LetterTile> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget card = Container(
-      decoration: BoxDecoration(
-        color: widget.selected ? widget.accent : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.10),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    final Widget card = LayoutBuilder(
+      builder: (context, constraints) {
+        final double shortest = math.min(
+          constraints.hasBoundedWidth ? constraints.maxWidth : 120,
+          constraints.hasBoundedHeight ? constraints.maxHeight : 120,
+        );
+        final double emojiSlot = widget.emoji == null
+            ? 0
+            : (shortest * 0.34).clamp(24.0, 38.0).toDouble();
+        // Padding (16) + gap (2) + emoji slot + letter slot must fit
+        // inside the tile's shortest side, especially on narrow
+        // phones where an explore tile can be only ~73dp square.
+        final double letterBudget = (shortest - 18 - emojiSlot) / 1.08;
+        final double letterSize = widget.big
+            ? math.min(
+                (shortest * 0.46).clamp(48.0, 78.0).toDouble(),
+                letterBudget,
+              )
+            : math.min(
+                (shortest * 0.44).clamp(28.0, 46.0).toDouble(),
+                letterBudget,
+              );
+        return Container(
+          width: double.infinity,
+          height: double.infinity,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: widget.selected ? widget.accent : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            widget.letter,
-            style: TextStyle(
-              fontSize: widget.big ? 64 : 34,
-              fontWeight: FontWeight.w900,
-              color: widget.selected ? Colors.white : widget.accentDeep,
-              height: 1.0,
-            ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: letterSize * 1.08,
+                child: Center(
+                  child: Text(
+                    widget.letter,
+                    style: TextStyle(
+                      fontSize: letterSize,
+                      fontWeight: FontWeight.w900,
+                      color: widget.selected ? Colors.white : widget.accentDeep,
+                      height: 1.0,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              if (widget.emoji != null) ...[
+                const SizedBox(height: 2),
+                SizedBox(
+                  width: emojiSlot,
+                  height: emojiSlot,
+                  child: Center(
+                    child: SizedBox(
+                      width: emojiSlot,
+                      height: emojiSlot,
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
+                        child: Text(
+                          widget.emoji!,
+                          style: TextStyle(
+                            fontSize: emojiSlot * 0.82,
+                            height: 1.0,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
-          if (widget.emoji != null) ...[
-            const SizedBox(height: 2),
-            Text(widget.emoji!, style: const TextStyle(fontSize: 22)),
-          ],
-        ],
-      ),
+        );
+      },
     );
 
     final Widget wiggled = widget.wiggleKey > 0

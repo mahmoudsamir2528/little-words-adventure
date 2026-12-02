@@ -59,6 +59,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   String _praise = '';
   final List<String> _newStickers = [];
   Timer? _revertTimer;
+  AudioService? _audioService;
   bool _welcomed = false;
 
   /// Gentle difficulty ramp: 2 choices at first, then 3, then 4.
@@ -85,7 +86,16 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioService = context.read<AudioService>();
+  }
+
+  @override
   void dispose() {
+    // Drop only a stale queued prompt; praise already speaking is
+    // allowed to finish instead of being clipped by navigation.
+    _audioService?.clearPendingSpeech();
     _revertTimer?.cancel();
     super.dispose();
   }
@@ -146,7 +156,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
     });
     _audio.playStar();
     Future<void>.delayed(gentleDuration(900, calm), () {
-      if (mounted) _audio.speak('You found all the $section!');
+      if (mounted) _audio.speakPraise('You found all the $section!');
     });
     Future<void>.delayed(gentleDuration(1700, calm), () {
       if (mounted) {
@@ -235,7 +245,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
       if (!mounted) return;
       _newStickers.addAll(unlocked);
       Future<void>.delayed(gentleDuration(900, calm), () {
-        if (mounted) _audio.speak(_praise);
+        if (mounted) _audio.speakPraise(_praise);
       });
       Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
@@ -252,7 +262,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
     } else {
       setState(() => _hintCount += 1);
       _audio.playPop();
-      _audio.speak('Try again! You can do it!');
+      _audio.speakPraise('Try again! You can do it!');
       _setFinn(MascotExpression.encourage, revertAfterMs: 1800);
     }
   }
@@ -525,7 +535,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
-        childAspectRatio: 0.98,
+        mainAxisExtent: 186,
       ),
       itemCount: _options.length,
       itemBuilder: (context, index) {
@@ -667,6 +677,9 @@ class _CoveTileState extends State<_CoveTile> {
     // an elastic bounce).
     final bool calm = context.watch<SettingsService>().calmMode;
     final Widget card = Container(
+      width: double.infinity,
+      height: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
@@ -680,26 +693,41 @@ class _CoveTileState extends State<_CoveTile> {
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _illustration(),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              widget.item.name,
-              style: AppTextStyles.body,
-              textAlign: TextAlign.center,
-            ),
+          SizedBox(
+            height: widget.big ? 76 : 56,
+            child: Center(child: _illustration()),
           ),
-          if (widget.visited)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Icon(
-                Icons.star_rounded,
-                size: 18,
-                color: Color(0xFFFFC93D),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 28,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Text(
+                  widget.item.name,
+                  style: AppTextStyles.body.copyWith(height: 1.0),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                ),
               ),
             ),
+          ),
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 22,
+            child: Center(
+              child: widget.visited
+                  ? const Icon(
+                      Icons.star_rounded,
+                      size: 18,
+                      color: Color(0xFFFFC93D),
+                    )
+                  : const SizedBox(width: 18, height: 18),
+            ),
+          ),
         ],
       ),
     );

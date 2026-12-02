@@ -28,6 +28,20 @@ class StickerBookScreen extends StatefulWidget {
 }
 
 class _StickerBookScreenState extends State<StickerBookScreen> {
+  AudioService? _audioService;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioService = context.read<AudioService>();
+  }
+
+  @override
+  void dispose() {
+    _audioService?.clearPendingSpeech();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final ProgressService progress = context.watch<ProgressService>();
@@ -46,42 +60,58 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
         elevation: 0,
         centerTitle: true,
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-            child: StarProgressBar(
-              stars: totalStars,
-              nextMilestone: nextSticker?.starsRequired ?? totalStars,
-            ),
-          ),
-          if (newStickerId != null && !allUnlocked)
-            _NewStickerBanner(stickerId: newStickerId, calm: calm)
-          else if (allUnlocked)
-            const _AllCollectedBanner(),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 14,
-                childAspectRatio: 1.05,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: StarProgressBar(
+                  stars: totalStars,
+                  nextMilestone: nextSticker?.starsRequired ?? totalStars,
+                ),
               ),
-              itemCount: allStickers.length,
-              itemBuilder: (context, index) {
-                final Sticker sticker = allStickers[index];
-                final bool unlocked = progress.isStickerUnlocked(sticker.id);
-                return _StickerTile(
-                  sticker: sticker,
-                  unlocked: unlocked,
-                  isNew: sticker.id == newStickerId,
-                  calm: calm,
-                );
-              },
-            ),
+              if (newStickerId != null && !allUnlocked)
+                _NewStickerBanner(stickerId: newStickerId, calm: calm)
+              else if (allUnlocked)
+                const _AllCollectedBanner(),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final int columns = constraints.maxWidth >= 640 ? 3 : 2;
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        // Fixed height for the exact art/name/
+                        // description slots below; width-derived
+                        // aspect ratios made narrow tiles cramped
+                        // and wide tiles cavernous.
+                        mainAxisExtent: 186,
+                      ),
+                      itemCount: allStickers.length,
+                      itemBuilder: (context, index) {
+                        final Sticker sticker = allStickers[index];
+                        final bool unlocked = progress.isStickerUnlocked(
+                          sticker.id,
+                        );
+                        return _StickerTile(
+                          sticker: sticker,
+                          unlocked: unlocked,
+                          isNew: sticker.id == newStickerId,
+                          calm: calm,
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -209,6 +239,9 @@ class _StickerTileState extends State<_StickerTile> {
   Widget build(BuildContext context) {
     final AudioService audio = context.read<AudioService>();
     final Widget tile = Container(
+      width: double.infinity,
+      height: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: widget.unlocked ? Colors.white : Colors.grey.shade200,
         borderRadius: BorderRadius.circular(28),
@@ -224,52 +257,69 @@ class _StickerTileState extends State<_StickerTile> {
         ],
       ),
       child: Stack(
+        alignment: Alignment.center,
         children: [
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.unlocked)
-                SoftIllustration(
-                  assetPath: widget.sticker.imageAsset,
-                  fallbackEmoji: widget.sticker.emoji,
-                  size: 82,
-                  borderRadius: 26,
-                  semanticsLabel: widget.sticker.name,
-                )
-              else
-                Container(
-                  width: 82,
-                  height: 82,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: Colors.white, width: 3),
-                  ),
-                  child: const Icon(
-                    Icons.lock_rounded,
-                    size: 42,
-                    color: AppColors.inkSoft,
-                  ),
+              SizedBox(
+                height: 86,
+                child: Center(
+                  child: widget.unlocked
+                      ? SoftIllustration(
+                          assetPath: widget.sticker.imageAsset,
+                          fallbackEmoji: widget.sticker.emoji,
+                          size: 86,
+                          borderRadius: 26,
+                          semanticsLabel: widget.sticker.name,
+                        )
+                      : Container(
+                          width: 86,
+                          height: 86,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(color: Colors.white, width: 3),
+                          ),
+                          child: const Icon(
+                            Icons.lock_rounded,
+                            size: 42,
+                            color: AppColors.inkSoft,
+                          ),
+                        ),
                 ),
+              ),
               const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  widget.unlocked ? widget.sticker.name : '???',
-                  style: AppTextStyles.body,
-                  textAlign: TextAlign.center,
+              SizedBox(
+                height: 28,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      widget.unlocked ? widget.sticker.name : '???',
+                      style: AppTextStyles.body.copyWith(height: 1.0),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  widget.unlocked
-                      ? widget.sticker.description
-                      : '${widget.sticker.starsRequired} stars to unlock',
-                  style: AppTextStyles.caption,
-                  textAlign: TextAlign.center,
+              SizedBox(
+                height: 36,
+                child: Center(
+                  child: Text(
+                    widget.unlocked
+                        ? widget.sticker.description
+                        : '${widget.sticker.starsRequired} stars to unlock',
+                    style: AppTextStyles.caption.copyWith(height: 1.15),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],

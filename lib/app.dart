@@ -23,6 +23,7 @@ class LittleWordsApp extends StatelessWidget {
           seedColor: calm ? AppColors.calmSunny : AppColors.sunny,
         ),
         scaffoldBackgroundColor: calm ? AppColors.calmCream : AppColors.cream,
+        canvasColor: calm ? AppColors.calmCream : AppColors.cream,
         appBarTheme: AppBarTheme(
           backgroundColor: calm ? AppColors.calmSunny : AppColors.sunny,
           foregroundColor: AppColors.ink,
@@ -48,6 +49,13 @@ class LittleWordsApp extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
           ),
         ),
+      ),
+      // Paint cream behind the Navigator itself. Even while a route
+      // is fading (including swipe/back-pop), there is never a
+      // white/gray frame for the transition to reveal.
+      builder: (context, child) => ColoredBox(
+        color: calm ? AppColors.calmCream : AppColors.cream,
+        child: child ?? const SizedBox.shrink(),
       ),
       home: const SplashScreen(),
     );

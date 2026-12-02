@@ -52,6 +52,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
   String _praise = '';
   final List<String> _newStickers = [];
   Timer? _revertTimer;
+  AudioService? _audioService;
   bool _welcomed = false;
 
   /// All everyday words, flattened from the four Word Woods
@@ -89,7 +90,16 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioService = context.read<AudioService>();
+  }
+
+  @override
   void dispose() {
+    // Drop only a stale queued prompt; praise already speaking is
+    // allowed to finish instead of being clipped by navigation.
+    _audioService?.clearPendingSpeech();
     _revertTimer?.cancel();
     super.dispose();
   }
@@ -158,7 +168,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
       if (!mounted) return;
       _newStickers.addAll(unlocked);
       Future<void>.delayed(gentleDuration(900, calm), () {
-        if (mounted) _audio.speak(_praise);
+        if (mounted) _audio.speakPraise(_praise);
       });
       Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
@@ -175,7 +185,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
     } else {
       setState(() => _hintCount += 1);
       _audio.playPop();
-      _audio.speak('Try again! You can do it!');
+      _audio.speakPraise('Try again! You can do it!');
       _setFinn(MascotExpression.encourage, revertAfterMs: 1800);
     }
   }
@@ -296,60 +306,102 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
               ),
             ),
           ),
-          Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: IslandHeroBanner(
-                  islandId: AppConstants.gameListen,
-                  baseColor: accent,
-                ),
-              ),
-              _buildFinnRow(),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Round $_round of $_totalRounds  •  ⭐ $_roundStars',
-                        style: AppTextStyles.body,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: IslandHeroBanner(
+                      islandId: AppConstants.gameListen,
+                      baseColor: accent,
+                    ),
+                  ),
+                  _buildFinnRow(),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Round $_round of $_totalRounds  •  ⭐ $_roundStars',
+                            style: AppTextStyles.body,
+                          ),
+                        ),
+                        RoundIconButton(
+                          icon: Icons.volume_up_rounded,
+                          color: accent,
+                          onPressed: _replayPrompt,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          const double gap = 14;
+                          final int rows = _options.length <= 2 ? 1 : 2;
+                          final double tileWidth =
+                              ((constraints.maxWidth - gap) / 2)
+                                  .clamp(72.0, 220.0)
+                                  .toDouble();
+                          final double tileHeight =
+                              ((constraints.maxHeight - (rows - 1) * gap) /
+                                      rows)
+                                  .clamp(132.0, 196.0)
+                                  .toDouble();
+                          // Wrap centres the orphan card in a 3-choice
+                          // round and centres 2 choices vertically;
+                          // a fixed 2-column grid left both unbalanced.
+                          final Widget options = Wrap(
+                            alignment: WrapAlignment.center,
+                            runAlignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: gap,
+                            runSpacing: gap,
+                            children: _options.map((word) {
+                              final bool isTarget = word == _target;
+                              return SizedBox(
+                                width: tileWidth,
+                                height: tileHeight,
+                                child: WordTile(
+                                  word: word,
+                                  categoryId: word.category,
+                                  color: accent,
+                                  wiggleKey: isTarget ? _hintCount : 0,
+                                  onTap: () => _onOptionTap(word),
+                                ),
+                              );
+                            }).toList(),
+                          );
+                          final double neededHeight =
+                              (tileHeight * rows) + ((rows - 1) * gap);
+                          if (neededHeight <= constraints.maxHeight) {
+                            return Center(child: options);
+                          }
+                          // Very short landscape/web windows scroll
+                          // instead of squeezing cards below a usable
+                          // touch target or clipping their labels.
+                          return SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: Center(child: options),
+                            ),
+                          );
+                        },
                       ),
                     ),
-                    RoundIconButton(
-                      icon: Icons.volume_up_rounded,
-                      color: accent,
-                      onPressed: _replayPrompt,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: 0.98,
                   ),
-                  itemCount: _options.length,
-                  itemBuilder: (context, index) {
-                    final Word word = _options[index];
-                    final bool isTarget = word == _target;
-                    return WordTile(
-                      word: word,
-                      categoryId: word.category,
-                      color: accent,
-                      wiggleKey: isTarget ? _hintCount : 0,
-                      onTap: () => _onOptionTap(word),
-                    );
-                  },
-                ),
+                ],
               ),
-            ],
+            ),
           ),
           if (_celebrating) CelebrationOverlay(praise: _praise, calm: calm),
         ],

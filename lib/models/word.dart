@@ -41,7 +41,8 @@ class LetterWord {
   /// Example word, e.g. "Apple".
   final String word;
 
-  /// Simple phonics hint for parents, e.g. "/a/ as in apple".
+  /// Kid-friendly sound spelling, e.g. "ah as in apple".
+  /// Deliberately contains no IPA/slash notation.
   final String phonics;
 
   /// Emoji fallback if the illustration asset cannot load.

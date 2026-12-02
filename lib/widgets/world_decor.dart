@@ -258,12 +258,15 @@ class _HillsPainter extends CustomPainter {
       oldDelegate.calm != calm;
 }
 
-/// A small rounded scene window for an island card.
+/// A circular island icon with a bold, pre-reader semantic cue.
 ///
-/// [islandId] picks the scene: 'abc' waves, 'words' trees,
-/// 'listen' droplets, 'discovery' shapes. The scene is drawn in
-/// white and a deeper shade of the island colour so it reads clearly
-/// on the coloured card.
+/// The generated island art supplies the cohesive world, but on its
+/// own it was too detailed and ambiguous at card size. A large centred
+/// foreground cue now carries the meaning without needing the label:
+/// ABC letters for Letter Lagoon, a cat for Word Woods, an ear for
+/// Listening Lake, and three bold shapes for Color Cove. The artwork
+/// is cropped slightly larger inside the circle so tiny background
+/// details do not compete with that cue.
 class IslandScene extends StatelessWidget {
   const IslandScene({
     super.key,
@@ -274,6 +277,9 @@ class IslandScene extends StatelessWidget {
 
   final String islandId;
   final Color baseColor;
+
+  /// Diameter of the circular icon. The widget itself may be wider
+  /// (for example in a game hero banner); the circle stays centred.
   final double height;
 
   String get _assetPath {
@@ -291,44 +297,281 @@ class IslandScene extends StatelessWidget {
   }
 
   Widget _fallbackScene() {
-    return CustomPaint(
-      painter: _IslandScenePainter(
-        islandId: islandId,
-        deep: Color.lerp(baseColor, Colors.black, 0.22) ?? baseColor,
+    return Container(
+      color: Color.lerp(baseColor, Colors.white, 0.35) ?? baseColor,
+      child: CustomPaint(
+        painter: _IslandScenePainter(
+          islandId: islandId,
+          deep: Color.lerp(baseColor, Colors.black, 0.22) ?? baseColor,
+        ),
+        child: const SizedBox.expand(),
       ),
-      child: const SizedBox.expand(),
     );
+  }
+
+  Widget _semanticCue(double size) {
+    switch (islandId) {
+      case 'words':
+        return _IslandCueBadge(
+          size: size,
+          child: ClipOval(
+            child: Image.asset(
+              'assets/images/words/cat.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              errorBuilder: (context, error, stackTrace) => Center(
+                child: Text(
+                  '🐱',
+                  style: TextStyle(fontSize: size * 0.34, height: 1.0),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+        );
+      case 'listen':
+        return _IslandCueBadge(
+          size: size,
+          child: Center(
+            child: Icon(
+              Icons.hearing_rounded,
+              size: size * 0.36,
+              color: const Color(0xFF087F78),
+            ),
+          ),
+        );
+      case 'discovery':
+        return SizedBox(
+          width: size * 0.88,
+          height: size * 0.42,
+          child: CustomPaint(painter: const _BoldShapesPainter()),
+        );
+      case 'abc':
+      default:
+        return Container(
+          width: size * 0.86,
+          height: size * 0.36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.16),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _CueLetter(
+                letter: 'A',
+                color: const Color(0xFF1976D2),
+                size: size,
+              ),
+              _CueLetter(
+                letter: 'B',
+                color: const Color(0xFFE53935),
+                size: size,
+              ),
+              _CueLetter(
+                letter: 'C',
+                color: const Color(0xFF43A047),
+                size: size,
+              ),
+            ],
+          ),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: height,
-      decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.85),
-          width: 2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+      width: double.infinity,
+      child: Center(
+        child: SizedBox(
+          width: height,
+          height: height,
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.cream,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 9,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: Transform.scale(
+                      scale: 1.14,
+                      child: Image.asset(
+                        _assetPath,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _fallbackScene(),
+                      ),
+                    ),
+                  ),
+                  if (islandId == 'discovery')
+                    Center(child: _semanticCue(height))
+                  else
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: height * 0.055,
+                      child: Center(child: _semanticCue(height)),
+                    ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Image.asset(
-          _assetPath,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => _fallbackScene(),
         ),
       ),
     );
   }
+}
+
+class _CueLetter extends StatelessWidget {
+  const _CueLetter({
+    required this.letter,
+    required this.color,
+    required this.size,
+  });
+
+  final String letter;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size * 0.24,
+      height: size * 0.30,
+      child: Center(
+        child: Text(
+          letter,
+          style: TextStyle(
+            fontSize: size * 0.25,
+            fontWeight: FontWeight.w900,
+            color: color,
+            height: 1.0,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+/// White circular badge used for the cat/ear foreground cues.
+class _IslandCueBadge extends StatelessWidget {
+  const _IslandCueBadge({required this.size, required this.child});
+
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double diameter = size * 0.54;
+    return Container(
+      width: diameter,
+      height: diameter,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.97),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 3),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.16),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: SizedBox(width: diameter, height: diameter, child: child),
+      ),
+    );
+  }
+}
+
+/// Three oversized, high-contrast shapes for Color Cove.
+class _BoldShapesPainter extends CustomPainter {
+  const _BoldShapesPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double shape = size.height * 0.82;
+    final double cy = size.height / 2;
+    final List<Offset> centers = <Offset>[
+      Offset(size.width * 0.18, cy),
+      Offset(size.width * 0.50, cy),
+      Offset(size.width * 0.82, cy),
+    ];
+
+    void outlined(Path path, Color color) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(3.0, size.height * 0.10)
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(path, Paint()..color = color);
+    }
+
+    final Path circle = Path()
+      ..addOval(Rect.fromCircle(center: centers[0], radius: shape * 0.42));
+    outlined(circle, const Color(0xFFE53935));
+
+    final Path triangle = Path()
+      ..moveTo(centers[1].dx, cy - shape * 0.46)
+      ..lineTo(centers[1].dx + shape * 0.46, cy + shape * 0.38)
+      ..lineTo(centers[1].dx - shape * 0.46, cy + shape * 0.38)
+      ..close();
+    outlined(triangle, const Color(0xFFFDD835));
+
+    final Path square = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: centers[2],
+            width: shape * 0.78,
+            height: shape * 0.78,
+          ),
+          Radius.circular(shape * 0.16),
+        ),
+      );
+    outlined(square, const Color(0xFF1E88E5));
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoldShapesPainter oldDelegate) => false;
 }
 
 class _IslandScenePainter extends CustomPainter {

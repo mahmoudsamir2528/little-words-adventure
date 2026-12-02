@@ -22,10 +22,11 @@ const Map<String, Color> _colorSwatches = <String, Color>{
 
 /// One big tappable word card (shared by Word Woods and Listening Lake).
 ///
-/// The illustration depends on the category: a friendly numeral badge
-/// for numbers, a glossy real-colour circle for colours, and cohesive
-/// generated artwork (with emoji fallback) for animals and fruits.
-/// [wiggleKey] > 0 makes the card do a gentle hint wiggle.
+/// Geometry is deliberately fixed-slot: every category uses the same
+/// illustration, label, and status slots, and the visited check does
+/// not change the card's internal layout. The illustration scales
+/// down on narrow tiles instead of overflowing. [wiggleKey] > 0 makes
+/// the card do a gentle hint wiggle.
 class WordTile extends StatefulWidget {
   const WordTile({
     super.key,
@@ -51,12 +52,15 @@ class WordTile extends StatefulWidget {
 class _WordTileState extends State<WordTile> {
   double _scale = 1.0;
 
-  Widget _illustration() {
+  Widget _illustration(double slotSize) {
+    // Keep the visible badge slightly smaller than its fixed slot for
+    // numbers/colours, matching the framed artwork's visual weight.
+    final double badgeSize = slotSize * 0.94;
     if (widget.categoryId == 'numbers') {
       final String digit = widget.word.id.split('_').last;
       return Container(
-        width: 84,
-        height: 84,
+        width: badgeSize,
+        height: badgeSize,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: AppColors.cream,
@@ -70,13 +74,24 @@ class _WordTileState extends State<WordTile> {
             ),
           ],
         ),
-        child: Text(
-          digit,
-          style: TextStyle(
-            fontSize: digit.length > 1 ? 52 : 64,
-            fontWeight: FontWeight.w900,
-            color: Color.lerp(widget.color, Colors.black, 0.22) ?? widget.color,
-            height: 1.0,
+        child: SizedBox(
+          width: badgeSize * 0.78,
+          height: badgeSize * 0.78,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            child: Text(
+              digit,
+              style: TextStyle(
+                fontSize: 64,
+                fontWeight: FontWeight.w900,
+                color:
+                    Color.lerp(widget.color, Colors.black, 0.22) ??
+                    widget.color,
+                height: 1.0,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );
@@ -84,8 +99,8 @@ class _WordTileState extends State<WordTile> {
     if (widget.categoryId == 'colors') {
       final Color swatch = _colorSwatches[widget.word.text] ?? widget.color;
       return Container(
-        width: 84,
-        height: 84,
+        width: badgeSize,
+        height: badgeSize,
         decoration: BoxDecoration(
           color: swatch,
           shape: BoxShape.circle,
@@ -99,13 +114,14 @@ class _WordTileState extends State<WordTile> {
           ],
         ),
         child: Stack(
+          alignment: Alignment.center,
           children: [
             Positioned(
-              left: 15,
-              top: 12,
+              left: badgeSize * 0.18,
+              top: badgeSize * 0.14,
               child: Container(
-                width: 24,
-                height: 15,
+                width: badgeSize * 0.28,
+                height: badgeSize * 0.17,
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.42),
                   borderRadius: BorderRadius.circular(999),
@@ -114,7 +130,7 @@ class _WordTileState extends State<WordTile> {
             ),
             Positioned.fill(
               child: Container(
-                margin: const EdgeInsets.all(7),
+                margin: EdgeInsets.all(badgeSize * 0.08),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -131,53 +147,92 @@ class _WordTileState extends State<WordTile> {
     return SoftIllustration(
       assetPath: widget.word.imageAsset,
       fallbackEmoji: widget.word.emoji,
-      size: 92,
-      borderRadius: 26,
+      size: slotSize,
+      borderRadius: slotSize * 0.28,
       semanticsLabel: widget.word.text,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final Widget card = Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
-        border: widget.visited
-            ? Border.all(color: widget.color.withValues(alpha: 0.7), width: 3)
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.10),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          _illustration(),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              widget.word.text,
-              style: AppTextStyles.body,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          if (widget.visited)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Icon(
-                Icons.check_circle_rounded,
-                size: 20,
-                color: Color(0xFF58B368),
+    final Widget card = LayoutBuilder(
+      builder: (context, constraints) {
+        final double width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : 176;
+        final double height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : 176;
+        // Reserve exact slots for padding, label, gaps, and status.
+        // The picture gets the remaining square space, capped so wide
+        // web tiles do not become visually cavernous.
+        final double illustrationSize = math
+            .min(width - 24, height - 78)
+            .clamp(36.0, 96.0)
+            .toDouble();
+
+        return Container(
+          width: double.infinity,
+          height: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: widget.visited
+                ? Border.all(
+                    color: widget.color.withValues(alpha: 0.7),
+                    width: 3,
+                  )
+                : null,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
-            ),
-        ],
-      ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: illustrationSize,
+                child: Center(child: _illustration(illustrationSize)),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 28,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      widget.word.text,
+                      style: AppTextStyles.body.copyWith(height: 1.0),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              SizedBox(
+                height: 22,
+                child: Center(
+                  child: widget.visited
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          size: 20,
+                          color: Color(0xFF58B368),
+                        )
+                      : const SizedBox(width: 20, height: 20),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
 
     final Widget wiggled = widget.wiggleKey > 0
