@@ -34,6 +34,10 @@ class AppConstants {
     'You did it!',
     'Awesome!',
     'Super!',
+    'Brilliant!',
+    'You found it!',
+    'Amazing!',
+    'High five!',
   ];
 
   /// Greeting phrases Finn says on the home screen.
@@ -41,5 +45,19 @@ class AppConstants {
     "Hi! I'm Finn! Let's play!",
     "Let's learn some words!",
     "Pick an island, let's go!",
+    'Finn is so happy to see you!',
+    'Ready for an adventure?',
+  ];
+
+  /// Arabic text for the home greeting bubble, parallel to
+  /// [greetings] (same index, same meaning). The bubble can show
+  /// Arabic for parents while Finn's voice stays in English, so the
+  /// learning itself never switches language.
+  static const List<String> greetingsAr = [
+    'أهلاً! أنا فين! يلّا نلعب!',
+    'يلّا نتعلّم كلمات جديدة!',
+    'اختار جزيرة، يلّا بينا!',
+    'فين مبسوط أوي إنه شايفك!',
+    'جاهز للمغامرة؟',
   ];
 }

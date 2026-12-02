@@ -9,28 +9,81 @@ import '../utils/app_colors.dart';
 /// assets — so the world stays cohesive, calm, and uncluttered.
 ///
 /// - [HomeSkyDecor]: a soft sun with short rays and a few drifting
-///   clouds, painted across the top of the home screen.
+///   clouds, painted across the top of the home screen. The clouds
+///   drift slowly (frozen in calm mode).
 /// - [HomeHillsDecor]: two gentle grass hills along the bottom edge.
 /// - [IslandScene]: a small rounded "window" on each island card with
 ///   its own soft scene (waves, trees, droplets, shapes).
-class HomeSkyDecor extends StatelessWidget {
+/// - [IslandHeroBanner]: the shared-element banner a game screen
+///   shows at its top — it is the Hero partner of the island card's
+///   scene, so the scene flies from the map into the game.
+/// - [AmbientDrift]: a slow, gentle vertical float for decorative
+///   bands (bubbles, waves). Still in calm mode.
+class HomeSkyDecor extends StatefulWidget {
   const HomeSkyDecor({super.key, required this.calm});
 
   final bool calm;
 
   @override
+  State<HomeSkyDecor> createState() => _HomeSkyDecorState();
+}
+
+class _HomeSkyDecorState extends State<HomeSkyDecor>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _driftController;
+
+  @override
+  void initState() {
+    super.initState();
+    _driftController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 36),
+    );
+    if (!widget.calm) _driftController.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeSkyDecor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.calm != oldWidget.calm) {
+      if (widget.calm) {
+        _driftController.stop();
+      } else {
+        _driftController.repeat();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _driftController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _SkyPainter(calm: calm),
-      child: const SizedBox.expand(),
+    return AnimatedBuilder(
+      animation: _driftController,
+      builder: (context, child) {
+        return CustomPaint(
+          painter: _SkyPainter(
+            calm: widget.calm,
+            drift: widget.calm ? 0.0 : _driftController.value,
+          ),
+          child: const SizedBox.expand(),
+        );
+      },
     );
   }
 }
 
 class _SkyPainter extends CustomPainter {
-  const _SkyPainter({required this.calm});
+  const _SkyPainter({required this.calm, this.drift = 0.0});
 
   final bool calm;
+
+  /// 0.0–1.0 progress of the slow cloud drift; 0 in calm mode.
+  final double drift;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -68,13 +121,35 @@ class _SkyPainter extends CustomPainter {
     );
 
     // Clouds: overlapping soft blobs, kept high so they never crowd
-    // the islands or buttons.
-    _drawCloud(canvas, Offset(size.width * 0.16, size.height * 0.10),
-        size.width * 0.085, cloudColor);
-    _drawCloud(canvas, Offset(size.width * 0.48, size.height * 0.055),
-        size.width * 0.06, cloudColor);
-    _drawCloud(canvas, Offset(size.width * 0.62, size.height * 0.16),
-        size.width * 0.05, cloudColor.withValues(alpha: 0.7));
+    // the islands or buttons. Each cloud sways gently sideways as
+    // [drift] advances (frozen at 0 in calm mode).
+    _drawCloud(
+        canvas,
+        Offset(
+          size.width * 0.16 +
+              math.sin(drift * math.pi * 2) * size.width * 0.03,
+          size.height * 0.10,
+        ),
+        size.width * 0.085,
+        cloudColor);
+    _drawCloud(
+        canvas,
+        Offset(
+          size.width * 0.48 +
+              math.sin((drift + 0.33) * math.pi * 2) * size.width * 0.02,
+          size.height * 0.055,
+        ),
+        size.width * 0.06,
+        cloudColor);
+    _drawCloud(
+        canvas,
+        Offset(
+          size.width * 0.62 +
+              math.sin((drift + 0.66) * math.pi * 2) * size.width * 0.025,
+          size.height * 0.16,
+        ),
+        size.width * 0.05,
+        cloudColor.withValues(alpha: 0.7));
   }
 
   void _drawCloud(Canvas canvas, Offset center, double radius, Color color) {
@@ -96,7 +171,7 @@ class _SkyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SkyPainter oldDelegate) =>
-      oldDelegate.calm != calm;
+      oldDelegate.calm != calm || oldDelegate.drift != drift;
 }
 
 class HomeHillsDecor extends StatelessWidget {
@@ -362,4 +437,103 @@ class _IslandScenePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _IslandScenePainter oldDelegate) =>
       oldDelegate.islandId != islandId || oldDelegate.deep != deep;
+}
+
+/// The shared-element banner a game screen shows at its top.
+///
+/// It is the Hero partner of the island card's [IslandScene] on the
+/// home map (same tag `'island-<id>'`), so the scene window flies
+/// from the map into the game when the child taps an island — and
+/// flies back on the way home.
+class IslandHeroBanner extends StatelessWidget {
+  const IslandHeroBanner({
+    super.key,
+    required this.islandId,
+    required this.baseColor,
+    this.height = 56,
+  });
+
+  final String islandId;
+  final Color baseColor;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Hero(
+      tag: 'island-$islandId',
+      child: IslandScene(
+        islandId: islandId,
+        baseColor: baseColor,
+        height: height,
+      ),
+    );
+  }
+}
+
+/// A slow, gentle vertical float for decorative bands (bubbles,
+/// waves). The movement is barely there on purpose — a few pixels,
+/// up and down, over several seconds — and it stops completely in
+/// calm mode so the screen stays still.
+class AmbientDrift extends StatefulWidget {
+  const AmbientDrift({
+    super.key,
+    required this.child,
+    required this.calm,
+  });
+
+  final Widget child;
+  final bool calm;
+
+  @override
+  State<AmbientDrift> createState() => _AmbientDriftState();
+}
+
+class _AmbientDriftState extends State<AmbientDrift>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5200),
+    );
+    if (!widget.calm) _controller.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant AmbientDrift oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.calm != oldWidget.calm) {
+      if (widget.calm) {
+        _controller.stop();
+      } else {
+        _controller.repeat(reverse: true);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.calm) return widget.child;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final double dy =
+            math.sin(_controller.value * math.pi * 2) * 5.0;
+        return Transform.translate(
+          offset: Offset(0, dy),
+          child: child,
+        );
+      },
+      child: widget.child,
+    );
+  }
 }

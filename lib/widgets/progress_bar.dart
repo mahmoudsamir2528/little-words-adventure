@@ -22,6 +22,7 @@ class StarProgressBar extends StatelessWidget {
     final double progress = nextMilestone <= 0
         ? 1.0
         : (stars / nextMilestone).clamp(0.0, 1.0);
+    final bool complete = stars >= nextMilestone;
     return Row(
       children: [
         const Icon(Icons.star_rounded, color: Color(0xFFFFB300), size: 30),
@@ -42,7 +43,12 @@ class StarProgressBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text('next sticker: $nextMilestone ⭐', style: AppTextStyles.caption),
+        Text(
+          complete
+              ? 'All stickers collected!'
+              : 'next sticker: $nextMilestone ⭐',
+          style: AppTextStyles.caption,
+        ),
       ],
     );
   }

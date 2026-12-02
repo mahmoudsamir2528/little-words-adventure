@@ -21,6 +21,12 @@ class ProgressService extends ChangeNotifier {
   final Map<String, GameProgress> _byGame = {};
   final Set<String> _unlockedStickers = {};
 
+  /// The sticker unlocked most recently, in this session only (not
+  /// persisted). The Sticker Book highlights it with a "NEW!" badge
+  /// so the child sees what they just earned.
+  String? _lastUnlockedStickerId;
+  String? get lastUnlockedStickerId => _lastUnlockedStickerId;
+
   int get totalStars => _totalStars;
   Set<String> get unlockedStickers => Set.unmodifiable(_unlockedStickers);
 
@@ -72,6 +78,9 @@ class ProgressService extends ChangeNotifier {
         newlyUnlocked.add(sticker.id);
       }
     }
+    if (newlyUnlocked.isNotEmpty) {
+      _lastUnlockedStickerId = newlyUnlocked.last;
+    }
 
     await _prefs?.setInt(_keyTotalStars, _totalStars);
     await _prefs?.setInt('$_keyStarsPrefix$gameId', updated.stars);
@@ -85,6 +94,7 @@ class ProgressService extends ChangeNotifier {
     _totalStars = 0;
     _byGame.clear();
     _unlockedStickers.clear();
+    _lastUnlockedStickerId = null;
     await _prefs?.setInt(_keyTotalStars, 0);
     for (final gameId in <String>[
       AppConstants.gameAbc,

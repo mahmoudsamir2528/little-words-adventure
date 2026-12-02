@@ -16,7 +16,9 @@ import '../utils/constants.dart';
 import '../widgets/big_button.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/page_transitions.dart';
 import '../widgets/word_tile.dart';
+import '../widgets/world_decor.dart';
 
 /// Word Woods — Everyday Words World (Step 2b).
 ///
@@ -75,6 +77,13 @@ class _WordsWorldScreenState extends State<WordsWorldScreen> {
       body: Column(
         children: [
           Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: IslandHeroBanner(
+              islandId: AppConstants.gameWords,
+              baseColor: accent,
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: Row(
               children: [
@@ -120,9 +129,9 @@ class _WordsWorldScreenState extends State<WordsWorldScreen> {
                     onTap: () {
                       context.read<AudioService>().playPop();
                       Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              _WordGridScreen(category: category),
+                        GentlePageRoute<void>(
+                          page: _WordGridScreen(category: category),
+                          calm: calm,
                         ),
                       );
                     },
@@ -296,16 +305,17 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         await _progress.addStars(AppConstants.gameWords);
     if (!mounted) return;
     _newStickers.addAll(unlocked);
+    final bool calm = context.read<SettingsService>().calmMode;
     setState(() {
       _celebrating = true;
       _praise = 'You found them all!';
       _finn = MascotExpression.cheer;
     });
     _audio.playStar();
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
+    Future<void>.delayed(gentleDuration(900, calm), () {
       if (mounted) _audio.speak('You found them all!');
     });
-    Future<void>.delayed(const Duration(milliseconds: 1700), () {
+    Future<void>.delayed(gentleDuration(1700, calm), () {
       if (mounted) {
         setState(() {
           _celebrating = false;
@@ -366,6 +376,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
   Future<void> _onOptionTap(Word word) async {
     if (!_acceptingInput || _target == null) return;
     if (word == _target) {
+      final bool calm = context.read<SettingsService>().calmMode;
       setState(() {
         _acceptingInput = false;
         _roundStars += 1;
@@ -374,15 +385,16 @@ class _WordGridScreenState extends State<_WordGridScreen> {
             math.Random().nextInt(AppConstants.praisePhrases.length)];
         _finn = MascotExpression.cheer;
       });
+      await celebrateHaptic(calm);
       _audio.playStar();
       final List<String> unlocked =
           await _progress.addStars(AppConstants.gameWords);
       if (!mounted) return;
       _newStickers.addAll(unlocked);
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
+      Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speak(_praise);
       });
-      Future<void>.delayed(const Duration(milliseconds: 1700), () {
+      Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
         setState(() {
           _celebrating = false;

@@ -15,6 +15,7 @@ import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/world_decor.dart';
 
 /// Letter Lagoon — ABC & Phonics Playground (Step 2b).
 ///
@@ -149,6 +150,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   Future<void> _onOptionTap(LetterWord letterWord) async {
     if (!_acceptingInput || _target == null) return;
     if (letterWord == _target) {
+      final bool calm = context.read<SettingsService>().calmMode;
       setState(() {
         _acceptingInput = false;
         _roundStars += 1;
@@ -157,15 +159,16 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             math.Random().nextInt(AppConstants.praisePhrases.length)];
         _finn = MascotExpression.cheer;
       });
+      await celebrateHaptic(calm);
       _audio.playStar();
       final List<String> unlocked =
           await _progress.addStars(AppConstants.gameAbc);
       if (!mounted) return;
       _newStickers.addAll(unlocked);
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
+      Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speak(_praise);
       });
-      Future<void>.delayed(const Duration(milliseconds: 1700), () {
+      Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
         setState(() {
           _celebrating = false;
@@ -275,6 +278,13 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
         children: [
           Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: IslandHeroBanner(
+                  islandId: AppConstants.gameAbc,
+                  baseColor: accent,
+                ),
+              ),
               _buildFinnRow(),
               const SizedBox(height: 10),
               _buildModeToggle(accent),

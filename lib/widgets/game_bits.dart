@@ -1,7 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../utils/app_text_styles.dart';
 import 'star_burst.dart';
+
+/// Calm-aware pacing for celebration delays: in calm mode everything
+/// runs ~1.5x slower so the moment feels unhurried.
+Duration gentleDuration(int milliseconds, bool calm) => Duration(
+      milliseconds: calm ? (milliseconds * 3) ~/ 2 : milliseconds,
+    );
+
+/// A soft tap on correct answers. Skipped in calm mode, where the
+/// experience stays still and quiet. Safe on platforms without a
+/// vibrator (web/desktop) — the call is a no-op there.
+Future<void> celebrateHaptic(bool calm) async {
+  if (calm) return;
+  try {
+    await HapticFeedback.lightImpact();
+  } catch (_) {
+    // No vibrator on this device — ignore.
+  }
+}
 
 /// Shared bits for the mini-games (Steps 2b/2c).
 ///

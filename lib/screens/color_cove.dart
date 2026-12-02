@@ -15,6 +15,7 @@ import '../utils/constants.dart';
 import '../widgets/big_button.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/world_decor.dart';
 
 /// Color Cove — Discovery & Color/Shape Play (Step 2c).
 ///
@@ -135,16 +136,17 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
         await _progress.addStars(AppConstants.gameDiscovery);
     if (!mounted) return;
     _newStickers.addAll(unlocked);
+    final bool calm = context.read<SettingsService>().calmMode;
     setState(() {
       _celebrating = true;
       _praise = 'You found all the $section!';
       _finn = MascotExpression.cheer;
     });
     _audio.playStar();
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
+    Future<void>.delayed(gentleDuration(900, calm), () {
       if (mounted) _audio.speak('You found all the $section!');
     });
-    Future<void>.delayed(const Duration(milliseconds: 1700), () {
+    Future<void>.delayed(gentleDuration(1700, calm), () {
       if (mounted) {
         setState(() {
           _celebrating = false;
@@ -212,6 +214,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   Future<void> _onOptionTap(_CoveItem item) async {
     if (!_acceptingInput || _target == null) return;
     if (item == _target) {
+      final bool calm = context.read<SettingsService>().calmMode;
       setState(() {
         _acceptingInput = false;
         _roundStars += 1;
@@ -220,15 +223,16 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
             math.Random().nextInt(AppConstants.praisePhrases.length)];
         _finn = MascotExpression.cheer;
       });
+      await celebrateHaptic(calm);
       _audio.playStar();
       final List<String> unlocked =
           await _progress.addStars(AppConstants.gameDiscovery);
       if (!mounted) return;
       _newStickers.addAll(unlocked);
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
+      Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speak(_praise);
       });
-      Future<void>.delayed(const Duration(milliseconds: 1700), () {
+      Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
         setState(() {
           _celebrating = false;
@@ -337,15 +341,29 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
       body: Stack(
         children: [
           // Gentle bubbles rising along the bottom edge (non-interactive).
+          // They drift almost imperceptibly, and stay still in calm
+          // mode.
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             height: 110,
-            child: IgnorePointer(child: _CoveBubbles(calm: calm)),
+            child: IgnorePointer(
+              child: AmbientDrift(
+                calm: calm,
+                child: _CoveBubbles(calm: calm),
+              ),
+            ),
           ),
           Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: IslandHeroBanner(
+                  islandId: AppConstants.gameDiscovery,
+                  baseColor: accent,
+                ),
+              ),
               _buildFinnRow(),
               const SizedBox(height: 10),
               if (_finding) ...[
@@ -434,7 +452,13 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
             crossAxisCount: 4,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.9,
+            // Fixed tile height (not an aspect ratio): the tile content
+            // is ~108px tall, so a width-derived height (~87px on a
+            // phone) overflowed and the visited star — the last child
+            // of the tile's Column — was painted below the tile edge
+            // where the next row's card covered it. A fixed height
+            // keeps the star visible on every screen width.
+            mainAxisExtent: 132,
           ),
           itemCount: _CoveItem.colors.length,
           itemBuilder: (context, index) {
@@ -455,7 +479,10 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
             crossAxisCount: 3,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.9,
+            // Same fixed height as the Colors grid (see the note
+            // there): an aspect ratio made the tiles too short for
+            // their content on narrow phones, hiding the visited star.
+            mainAxisExtent: 132,
           ),
           itemCount: _CoveItem.shapes.length,
           itemBuilder: (context, index) {
@@ -566,7 +593,7 @@ class _CoveTileState extends State<_CoveTile> {
   int _popCount = 0;
 
   Widget _illustration() {
-    final double size = widget.big ? 76 : 62;
+    final double size = widget.big ? 76 : 56;
     if (widget.item.shapeKind != null) {
       return _ShapeIcon(
         kind: widget.item.shapeKind!,
@@ -595,6 +622,9 @@ class _CoveTileState extends State<_CoveTile> {
 
   @override
   Widget build(BuildContext context) {
+    // In calm mode the pop is slower and softer (ease-out instead of
+    // an elastic bounce).
+    final bool calm = context.watch<SettingsService>().calmMode;
     final Widget card = Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -611,7 +641,7 @@ class _CoveTileState extends State<_CoveTile> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           _illustration(),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
@@ -624,7 +654,7 @@ class _CoveTileState extends State<_CoveTile> {
             const Padding(
               padding: EdgeInsets.only(top: 4),
               child: Icon(Icons.star_rounded,
-                  size: 20, color: Color(0xFFFFC93D)),
+                  size: 18, color: Color(0xFFFFC93D)),
             ),
         ],
       ),
@@ -633,8 +663,10 @@ class _CoveTileState extends State<_CoveTile> {
     final Widget popped = TweenAnimationBuilder<double>(
       key: ValueKey<int>(_popCount),
       tween: Tween<double>(begin: 0.75, end: 1.0),
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.elasticOut,
+      duration: calm
+          ? const Duration(milliseconds: 800)
+          : const Duration(milliseconds: 500),
+      curve: calm ? Curves.easeOut : Curves.elasticOut,
       builder: (context, value, child) =>
           Transform.scale(scale: value, child: child),
       child: card,

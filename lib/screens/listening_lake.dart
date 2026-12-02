@@ -16,6 +16,7 @@ import '../utils/constants.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/word_tile.dart';
+import '../widgets/world_decor.dart';
 
 /// Listening Lake — Listen & Tap Adventure (Step 2c).
 ///
@@ -137,6 +138,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
   Future<void> _onOptionTap(Word word) async {
     if (!_acceptingInput || _target == null) return;
     if (word == _target) {
+      final bool calm = context.read<SettingsService>().calmMode;
       setState(() {
         _acceptingInput = false;
         _roundStars += 1;
@@ -145,15 +147,16 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
             math.Random().nextInt(AppConstants.praisePhrases.length)];
         _finn = MascotExpression.cheer;
       });
+      await celebrateHaptic(calm);
       _audio.playStar();
       final List<String> unlocked =
           await _progress.addStars(AppConstants.gameListen);
       if (!mounted) return;
       _newStickers.addAll(unlocked);
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
+      Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speak(_praise);
       });
-      Future<void>.delayed(const Duration(milliseconds: 1700), () {
+      Future<void>.delayed(gentleDuration(1700, calm), () {
         if (!mounted) return;
         setState(() {
           _celebrating = false;
@@ -270,15 +273,29 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
       body: Stack(
         children: [
           // Gentle lake waves along the bottom edge (non-interactive).
+          // They drift almost imperceptibly, and stay still in calm
+          // mode.
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             height: 90,
-            child: IgnorePointer(child: _LakeWaves(calm: calm)),
+            child: IgnorePointer(
+              child: AmbientDrift(
+                calm: calm,
+                child: _LakeWaves(calm: calm),
+              ),
+            ),
           ),
           Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: IslandHeroBanner(
+                  islandId: AppConstants.gameListen,
+                  baseColor: accent,
+                ),
+              ),
               _buildFinnRow(),
               const SizedBox(height: 10),
               Padding(

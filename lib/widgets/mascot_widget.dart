@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../services/progress/settings_service.dart';
 import '../utils/constants.dart';
 
 /// Finn's expression states.
@@ -68,6 +70,17 @@ class _MascotWidgetState extends State<MascotWidget>
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Calm mode: Finn floats much more slowly (the bounce controller
+    // runs ~1.75x slower). The amplitude is softened in build().
+    final bool calm = context.read<SettingsService>().calmMode;
+    _bounceController.duration = Duration(
+      milliseconds: calm ? 2800 : 1600,
+    );
+  }
+
   void _scheduleBlink() {
     _blinkTimer = Timer(const Duration(milliseconds: 3400), () {
       if (!mounted) return;
@@ -100,6 +113,10 @@ class _MascotWidgetState extends State<MascotWidget>
 
   @override
   Widget build(BuildContext context) {
+    // In calm mode Finn's float is smaller as well as slower.
+    final bool calm = context.watch<SettingsService>().calmMode;
+    final double bounceScale = calm ? 0.4 : 1.0;
+
     final Widget fox = ClipOval(
       child: Stack(
         fit: StackFit.expand,
@@ -153,7 +170,7 @@ class _MascotWidgetState extends State<MascotWidget>
         ? AnimatedBuilder(
             animation: _bounce,
             builder: (context, child) => Transform.translate(
-              offset: Offset(0, _bounce.value),
+              offset: Offset(0, _bounce.value * bounceScale),
               child: Transform.rotate(angle: _wiggleAngle, child: child),
             ),
             child: framed,

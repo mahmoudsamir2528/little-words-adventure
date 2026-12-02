@@ -12,6 +12,7 @@ import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
 import '../widgets/big_button.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/page_transitions.dart';
 import '../widgets/progress_bar.dart';
 import '../widgets/world_decor.dart';
 import 'abc_playground.dart';
@@ -34,7 +35,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String _greeting = AppConstants.greetings.first;
+  // Index into AppConstants.greetings (and the parallel Arabic list).
+  // The bubble shows Arabic when the parent enables it; Finn's voice
+  // always speaks the English line, so learning stays in English.
+  int _greetingIndex = 0;
   bool _greeted = false;
 
   @override
@@ -45,51 +49,57 @@ class _HomeScreenState extends State<HomeScreen> {
       Future<void>.delayed(const Duration(milliseconds: 700), () {
         if (!mounted || _greeted) return;
         _greeted = true;
-        context.read<AudioService>().speak(_greeting);
+        context
+            .read<AudioService>()
+            .speak(AppConstants.greetings[_greetingIndex]);
       });
     });
   }
 
   void _onFinnTap() {
-    final String next = AppConstants.greetings[
-        Random().nextInt(AppConstants.greetings.length)];
-    setState(() => _greeting = next);
+    final int next = Random().nextInt(AppConstants.greetings.length);
+    setState(() => _greetingIndex = next);
     final AudioService audio = context.read<AudioService>();
     audio.playPop();
-    audio.speak(next);
+    audio.speak(AppConstants.greetings[next]);
   }
 
   void _onIslandTap(_Island island) {
     final AudioService audio = context.read<AudioService>();
+    final bool calm = context.read<SettingsService>().calmMode;
     audio.playPop();
     if (island.id == AppConstants.gameAbc) {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const AbcPlaygroundScreen(),
+        GentlePageRoute<void>(
+          page: const AbcPlaygroundScreen(),
+          calm: calm,
         ),
       );
       return;
     }
     if (island.id == AppConstants.gameWords) {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const WordsWorldScreen(),
+        GentlePageRoute<void>(
+          page: const WordsWorldScreen(),
+          calm: calm,
         ),
       );
       return;
     }
     if (island.id == AppConstants.gameListen) {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const ListeningLakeScreen(),
+        GentlePageRoute<void>(
+          page: const ListeningLakeScreen(),
+          calm: calm,
         ),
       );
       return;
     }
     if (island.id == AppConstants.gameDiscovery) {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const ColorCoveScreen(),
+        GentlePageRoute<void>(
+          page: const ColorCoveScreen(),
+          calm: calm,
         ),
       );
       return;
@@ -173,8 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             onPressed: () {
                               context.read<AudioService>().playPop();
                               Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const StickerBookScreen(),
+                                GentlePageRoute<void>(
+                                  page: const StickerBookScreen(),
+                                  calm: calm,
                                 ),
                               );
                             },
@@ -184,8 +195,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         _HoldToOpenButton(
                           onOpen: () {
                             Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ParentsScreen(),
+                              GentlePageRoute<void>(
+                                page: const ParentsScreen(),
+                                calm: calm,
                               ),
                             );
                           },
@@ -250,6 +262,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFinnRow(bool calm) {
+    final bool greetingArabic =
+        context.watch<SettingsService>().greetingArabic;
+    final String greeting = greetingArabic
+        ? AppConstants.greetingsAr[_greetingIndex]
+        : AppConstants.greetings[_greetingIndex];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
@@ -275,7 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               child: Text(
-                _greeting,
+                greeting,
                 style: AppTextStyles.speechBubble,
               ),
             ),
@@ -374,7 +391,7 @@ class _IslandCardState extends State<_IslandCard> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    IslandScene(
+                    IslandHeroBanner(
                       islandId: widget.island.id,
                       baseColor: base,
                       height: 58,
