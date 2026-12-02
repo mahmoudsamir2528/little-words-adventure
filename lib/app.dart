@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/progress/settings_service.dart';
 import 'utils/app_colors.dart';
 import 'utils/constants.dart';
@@ -22,16 +22,34 @@ class LittleWordsApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: calm ? AppColors.calmSunny : AppColors.sunny,
         ),
-        scaffoldBackgroundColor:
-            calm ? AppColors.calmCream : AppColors.cream,
+        scaffoldBackgroundColor: calm ? AppColors.calmCream : AppColors.cream,
         appBarTheme: AppBarTheme(
           backgroundColor: calm ? AppColors.calmSunny : AppColors.sunny,
           foregroundColor: AppColors.ink,
           elevation: 0,
           centerTitle: true,
         ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: calm ? AppColors.calmCream : AppColors.cream,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: AppColors.ink,
+          contentTextStyle: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
       ),
-      home: const HomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }

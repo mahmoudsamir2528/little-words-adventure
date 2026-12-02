@@ -18,10 +18,10 @@ class Word {
   /// Category id, e.g. "animals".
   final String category;
 
-  /// Emoji used as a stand-in illustration until real word art is added.
+  /// Emoji fallback if the illustration asset cannot load.
   final String emoji;
 
-  /// Optional illustration asset (added in later steps).
+  /// Cohesive generated illustration asset, when available.
   final String? imageAsset;
 }
 
@@ -44,10 +44,10 @@ class LetterWord {
   /// Simple phonics hint for parents, e.g. "/a/ as in apple".
   final String phonics;
 
-  /// Emoji used as a stand-in illustration.
+  /// Emoji fallback if the illustration asset cannot load.
   final String emoji;
 
-  /// Optional illustration asset (added in later steps).
+  /// Cohesive generated illustration asset, when available.
   final String? imageAsset;
 }
 
@@ -59,6 +59,7 @@ class WordCategory {
     required this.emoji,
     required this.colorValue,
     required this.words,
+    this.imageAsset,
   });
 
   final String id;
@@ -69,4 +70,7 @@ class WordCategory {
   final int colorValue;
 
   final List<Word> words;
+
+  /// Optional category badge illustration; [emoji] is the fallback.
+  final String? imageAsset;
 }

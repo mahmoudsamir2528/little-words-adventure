@@ -4,7 +4,7 @@ class AppConstants {
 
   static const String appName = 'Little Words Adventure';
   static const String packageName = 'com.littlewords.adventure';
-  static const String appVersion = '0.1.0';
+  static const String appVersion = '1.0.0';
 
   /// Minimum touch target size (dp) for child-facing controls.
   static const double minTouchTarget = 72.0;

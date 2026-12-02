@@ -9,12 +9,16 @@ class Sticker {
     required this.emoji,
     required this.description,
     required this.starsRequired,
+    this.imageAsset,
   });
 
   final String id;
   final String name;
   final String emoji;
   final String description;
+
+  /// Cohesive generated sticker art; [emoji] is the fallback.
+  final String? imageAsset;
 
   /// Total stars needed to unlock this sticker.
   final int starsRequired;

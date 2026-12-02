@@ -8,6 +8,7 @@ import '../services/progress/settings_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
+import '../widgets/page_transitions.dart';
 
 /// Grown-Ups Corner — parent settings.
 ///
@@ -25,13 +26,13 @@ class ParentsScreen extends StatelessWidget {
     final AudioService audio = context.read<AudioService>();
 
     Future<void> syncAudio() async {
-      await audio.syncFromSettings(
-        context.read<SettingsService>().settings,
-      );
+      await audio.syncFromSettings(context.read<SettingsService>().settings);
     }
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: settings.calmMode
+          ? AppColors.calmCream
+          : AppColors.cream,
       appBar: AppBar(
         title: const Text('Grown-Ups', style: AppTextStyles.heading),
         backgroundColor: AppColors.lavender,
@@ -54,8 +55,11 @@ class ParentsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded,
-                          color: Color(0xFFFFB300), size: 30),
+                      const Icon(
+                        Icons.star_rounded,
+                        color: Color(0xFFFFB300),
+                        size: 30,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         '${progress.totalStars} stars in total',
@@ -115,8 +119,10 @@ class ParentsScreen extends StatelessWidget {
             },
           ),
           SwitchListTile(
-            title: const Text('Arabic home greeting',
-                style: AppTextStyles.body),
+            title: const Text(
+              'Arabic home greeting',
+              style: AppTextStyles.body,
+            ),
             subtitle: const Text(
               'Finn\u2019s greeting bubble shows Arabic. His voice stays '
               'in English, so the learning never switches language.',
@@ -154,8 +160,9 @@ class ParentsScreen extends StatelessWidget {
           const SizedBox(height: 20),
           OutlinedButton(
             onPressed: () async {
-              final bool? confirmed = await showDialog<bool>(
+              final bool? confirmed = await showGentleDialog<bool>(
                 context: context,
+                calm: settings.calmMode,
                 builder: (context) => AlertDialog(
                   title: const Text('Reset progress?'),
                   content: const Text(
@@ -183,8 +190,10 @@ class ParentsScreen extends StatelessWidget {
               }
             },
             style: OutlinedButton.styleFrom(
-              minimumSize:
-                  const Size(double.infinity, AppConstants.minTouchTarget),
+              minimumSize: const Size(
+                double.infinity,
+                AppConstants.minTouchTarget,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),

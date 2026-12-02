@@ -13,7 +13,7 @@ import '../utils/app_colors.dart';
 ///   drift slowly (frozen in calm mode).
 /// - [HomeHillsDecor]: two gentle grass hills along the bottom edge.
 /// - [IslandScene]: a small rounded "window" on each island card with
-///   its own soft scene (waves, trees, droplets, shapes).
+///   its cohesive generated island badge (code-drawn scene fallback).
 /// - [IslandHeroBanner]: the shared-element banner a game screen
 ///   shows at its top — it is the Hero partner of the island card's
 ///   scene, so the scene flies from the map into the game.
@@ -109,11 +109,7 @@ class _SkyPainter extends CustomPainter {
       );
       canvas.drawLine(from, to, rayPaint);
     }
-    canvas.drawCircle(
-      sunCenter,
-      sunRadius,
-      Paint()..color = sunColor,
-    );
+    canvas.drawCircle(sunCenter, sunRadius, Paint()..color = sunColor);
     canvas.drawCircle(
       sunCenter,
       sunRadius * 0.62,
@@ -124,49 +120,54 @@ class _SkyPainter extends CustomPainter {
     // the islands or buttons. Each cloud sways gently sideways as
     // [drift] advances (frozen at 0 in calm mode).
     _drawCloud(
-        canvas,
-        Offset(
-          size.width * 0.16 +
-              math.sin(drift * math.pi * 2) * size.width * 0.03,
-          size.height * 0.10,
-        ),
-        size.width * 0.085,
-        cloudColor);
+      canvas,
+      Offset(
+        size.width * 0.16 + math.sin(drift * math.pi * 2) * size.width * 0.03,
+        size.height * 0.10,
+      ),
+      size.width * 0.085,
+      cloudColor,
+    );
     _drawCloud(
-        canvas,
-        Offset(
-          size.width * 0.48 +
-              math.sin((drift + 0.33) * math.pi * 2) * size.width * 0.02,
-          size.height * 0.055,
-        ),
-        size.width * 0.06,
-        cloudColor);
+      canvas,
+      Offset(
+        size.width * 0.48 +
+            math.sin((drift + 0.33) * math.pi * 2) * size.width * 0.02,
+        size.height * 0.055,
+      ),
+      size.width * 0.06,
+      cloudColor,
+    );
     _drawCloud(
-        canvas,
-        Offset(
-          size.width * 0.62 +
-              math.sin((drift + 0.66) * math.pi * 2) * size.width * 0.025,
-          size.height * 0.16,
-        ),
-        size.width * 0.05,
-        cloudColor.withValues(alpha: 0.7));
+      canvas,
+      Offset(
+        size.width * 0.62 +
+            math.sin((drift + 0.66) * math.pi * 2) * size.width * 0.025,
+        size.height * 0.16,
+      ),
+      size.width * 0.05,
+      cloudColor.withValues(alpha: 0.7),
+    );
   }
 
   void _drawCloud(Canvas canvas, Offset center, double radius, Color color) {
     final Paint paint = Paint()..color = color;
     canvas.drawCircle(center, radius, paint);
     canvas.drawCircle(
-        Offset(center.dx - radius * 0.9, center.dy + radius * 0.25),
-        radius * 0.7,
-        paint);
+      Offset(center.dx - radius * 0.9, center.dy + radius * 0.25),
+      radius * 0.7,
+      paint,
+    );
     canvas.drawCircle(
-        Offset(center.dx + radius * 0.9, center.dy + radius * 0.25),
-        radius * 0.75,
-        paint);
+      Offset(center.dx + radius * 0.9, center.dy + radius * 0.25),
+      radius * 0.75,
+      paint,
+    );
     canvas.drawCircle(
-        Offset(center.dx - radius * 0.35, center.dy - radius * 0.45),
-        radius * 0.65,
-        paint);
+      Offset(center.dx - radius * 0.35, center.dy - radius * 0.45),
+      radius * 0.65,
+      paint,
+    );
   }
 
   @override
@@ -195,19 +196,27 @@ class _HillsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Color backHill =
-        (calm ? AppColors.calmMint : AppColors.mint).withValues(alpha: 0.5);
-    final Color frontHill =
-        (calm ? AppColors.calmMint : AppColors.grass).withValues(alpha: 0.55);
+    final Color backHill = (calm ? AppColors.calmMint : AppColors.mint)
+        .withValues(alpha: 0.5);
+    final Color frontHill = (calm ? AppColors.calmMint : AppColors.grass)
+        .withValues(alpha: 0.55);
 
     // Back hill: a wide gentle arc rising from the left.
     final Path back = Path()
       ..moveTo(0, size.height)
       ..lineTo(0, size.height * 0.55)
-      ..quadraticBezierTo(size.width * 0.35, -size.height * 0.25,
-          size.width * 0.8, size.height * 0.5)
       ..quadraticBezierTo(
-          size.width * 0.92, size.height * 0.62, size.width, size.height * 0.55)
+        size.width * 0.35,
+        -size.height * 0.25,
+        size.width * 0.8,
+        size.height * 0.5,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.92,
+        size.height * 0.62,
+        size.width,
+        size.height * 0.55,
+      )
       ..lineTo(size.width, size.height)
       ..close();
     canvas.drawPath(back, Paint()..color = backHill);
@@ -216,10 +225,18 @@ class _HillsPainter extends CustomPainter {
     final Path front = Path()
       ..moveTo(0, size.height)
       ..lineTo(0, size.height * 0.8)
-      ..quadraticBezierTo(size.width * 0.3, size.height * 0.25,
-          size.width * 0.65, size.height * 0.75)
       ..quadraticBezierTo(
-          size.width * 0.85, size.height * 0.95, size.width, size.height * 0.8)
+        size.width * 0.3,
+        size.height * 0.25,
+        size.width * 0.65,
+        size.height * 0.75,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.85,
+        size.height * 0.95,
+        size.width,
+        size.height * 0.8,
+      )
       ..lineTo(size.width, size.height)
       ..close();
     canvas.drawPath(front, Paint()..color = frontHill);
@@ -259,22 +276,55 @@ class IslandScene extends StatelessWidget {
   final Color baseColor;
   final double height;
 
+  String get _assetPath {
+    switch (islandId) {
+      case 'words':
+        return 'assets/images/islands/island_woods.png';
+      case 'listen':
+        return 'assets/images/islands/island_lake.png';
+      case 'discovery':
+        return 'assets/images/islands/island_cove.png';
+      case 'abc':
+      default:
+        return 'assets/images/islands/island_lagoon.png';
+    }
+  }
+
+  Widget _fallbackScene() {
+    return CustomPaint(
+      painter: _IslandScenePainter(
+        islandId: islandId,
+        deep: Color.lerp(baseColor, Colors.black, 0.22) ?? baseColor,
+      ),
+      child: const SizedBox.expand(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.22),
+        color: AppColors.cream.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.85),
+          width: 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: CustomPaint(
-          painter: _IslandScenePainter(
-            islandId: islandId,
-            deep: Color.lerp(baseColor, Colors.black, 0.22) ?? baseColor,
-          ),
-          child: const SizedBox.expand(),
+        borderRadius: BorderRadius.circular(18),
+        child: Image.asset(
+          _assetPath,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => _fallbackScene(),
         ),
       ),
     );
@@ -323,26 +373,37 @@ class _IslandScenePainter extends CustomPainter {
       }
       canvas.drawPath(wave, stroke);
     }
-    canvas.drawCircle(
-        Offset(size.width * 0.18, size.height * 0.22), 3.5, fill);
-    canvas.drawCircle(
-        Offset(size.width * 0.78, size.height * 0.18), 2.5, fill);
-    canvas.drawCircle(
-        Offset(size.width * 0.55, size.height * 0.72), 3, fill);
+    canvas.drawCircle(Offset(size.width * 0.18, size.height * 0.22), 3.5, fill);
+    canvas.drawCircle(Offset(size.width * 0.78, size.height * 0.18), 2.5, fill);
+    canvas.drawCircle(Offset(size.width * 0.55, size.height * 0.72), 3, fill);
   }
 
   /// Word Woods: two little trees (trunk + round canopies) and a flower.
   void _trees(Canvas canvas, Size size, Paint white, Paint deep) {
-    _tree(canvas, Offset(size.width * 0.3, size.height * 0.58),
-        size.height * 0.34, white, deep);
-    _tree(canvas, Offset(size.width * 0.7, size.height * 0.62),
-        size.height * 0.27, white, deep);
-    canvas.drawCircle(
-        Offset(size.width * 0.88, size.height * 0.28), 3.5, deep);
+    _tree(
+      canvas,
+      Offset(size.width * 0.3, size.height * 0.58),
+      size.height * 0.34,
+      white,
+      deep,
+    );
+    _tree(
+      canvas,
+      Offset(size.width * 0.7, size.height * 0.62),
+      size.height * 0.27,
+      white,
+      deep,
+    );
+    canvas.drawCircle(Offset(size.width * 0.88, size.height * 0.28), 3.5, deep);
   }
 
-  void _tree(Canvas canvas, Offset base, double height, Paint white,
-      Paint deep) {
+  void _tree(
+    Canvas canvas,
+    Offset base,
+    double height,
+    Paint white,
+    Paint deep,
+  ) {
     // Trunk.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -356,26 +417,43 @@ class _IslandScenePainter extends CustomPainter {
       deep,
     );
     // Canopy: two stacked soft circles.
-    canvas.drawCircle(Offset(base.dx, base.dy - height * 0.18),
-        height * 0.42, white);
     canvas.drawCircle(
-        Offset(base.dx - height * 0.24, base.dy + height * 0.05),
-        height * 0.3,
-        white);
+      Offset(base.dx, base.dy - height * 0.18),
+      height * 0.42,
+      white,
+    );
     canvas.drawCircle(
-        Offset(base.dx + height * 0.24, base.dy + height * 0.05),
-        height * 0.3,
-        white);
+      Offset(base.dx - height * 0.24, base.dy + height * 0.05),
+      height * 0.3,
+      white,
+    );
+    canvas.drawCircle(
+      Offset(base.dx + height * 0.24, base.dy + height * 0.05),
+      height * 0.3,
+      white,
+    );
   }
 
   /// Listening Lake: three water droplets and two ripples.
   void _droplets(Canvas canvas, Size size, Paint fill, Paint stroke) {
-    _droplet(canvas, Offset(size.width * 0.26, size.height * 0.42),
-        size.height * 0.30, fill);
-    _droplet(canvas, Offset(size.width * 0.58, size.height * 0.34),
-        size.height * 0.24, fill);
-    _droplet(canvas, Offset(size.width * 0.82, size.height * 0.5),
-        size.height * 0.18, fill);
+    _droplet(
+      canvas,
+      Offset(size.width * 0.26, size.height * 0.42),
+      size.height * 0.30,
+      fill,
+    );
+    _droplet(
+      canvas,
+      Offset(size.width * 0.58, size.height * 0.34),
+      size.height * 0.24,
+      fill,
+    );
+    _droplet(
+      canvas,
+      Offset(size.width * 0.82, size.height * 0.5),
+      size.height * 0.18,
+      fill,
+    );
     for (final double y in <double>[0.78, 0.88]) {
       canvas.drawOval(
         Rect.fromCenter(
@@ -391,10 +469,18 @@ class _IslandScenePainter extends CustomPainter {
   void _droplet(Canvas canvas, Offset center, double radius, Paint paint) {
     final Path drop = Path()
       ..moveTo(center.dx, center.dy - radius)
-      ..quadraticBezierTo(center.dx + radius * 0.85, center.dy + radius * 0.1,
-          center.dx, center.dy + radius * 0.85)
-      ..quadraticBezierTo(center.dx - radius * 0.85, center.dy + radius * 0.1,
-          center.dx, center.dy - radius)
+      ..quadraticBezierTo(
+        center.dx + radius * 0.85,
+        center.dy + radius * 0.1,
+        center.dx,
+        center.dy + radius * 0.85,
+      )
+      ..quadraticBezierTo(
+        center.dx - radius * 0.85,
+        center.dy + radius * 0.1,
+        center.dx,
+        center.dy - radius,
+      )
       ..close();
     canvas.drawPath(drop, paint);
   }
@@ -424,9 +510,10 @@ class _IslandScenePainter extends CustomPainter {
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(
-            center: Offset.zero,
-            width: size.height * 0.42,
-            height: size.height * 0.42),
+          center: Offset.zero,
+          width: size.height * 0.42,
+          height: size.height * 0.42,
+        ),
         const Radius.circular(6),
       ),
       white,
@@ -475,11 +562,7 @@ class IslandHeroBanner extends StatelessWidget {
 /// up and down, over several seconds — and it stops completely in
 /// calm mode so the screen stays still.
 class AmbientDrift extends StatefulWidget {
-  const AmbientDrift({
-    super.key,
-    required this.child,
-    required this.calm,
-  });
+  const AmbientDrift({super.key, required this.child, required this.calm});
 
   final Widget child;
   final bool calm;
@@ -526,12 +609,8 @@ class _AmbientDriftState extends State<AmbientDrift>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        final double dy =
-            math.sin(_controller.value * math.pi * 2) * 5.0;
-        return Transform.translate(
-          offset: Offset(0, dy),
-          child: child,
-        );
+        final double dy = math.sin(_controller.value * math.pi * 2) * 5.0;
+        return Transform.translate(offset: Offset(0, dy), child: child);
       },
       child: widget.child,
     );

@@ -1,5 +1,5 @@
 name: little_words_adventure
-description: "A new Flutter project."
+description: "A gentle English learning adventure for young children, with Finn the Fox."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -64,6 +64,9 @@ flutter:
 
   assets:
     - assets/images/mascot/
+    - assets/images/words/
+    - assets/images/islands/
+    - assets/images/stickers/
     - assets/audio/sfx/
 
   # To add assets to your application, add an assets section, like this:

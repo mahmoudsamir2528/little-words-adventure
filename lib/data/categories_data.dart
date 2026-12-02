@@ -2,7 +2,8 @@ import '../models/word.dart';
 
 /// Everyday-word categories for the Word Woods game (Step 2b).
 ///
-/// Emoji are stand-in illustrations until real word art is added.
+/// Animals and fruits use cohesive generated illustrations;
+/// emoji remain as graceful fallbacks if an asset cannot load.
 const List<WordCategory> wordCategories = [
   WordCategory(
     id: 'animals',
@@ -10,15 +11,64 @@ const List<WordCategory> wordCategories = [
     emoji: '🦁',
     colorValue: 0xFF58B368,
     words: [
-      Word(id: 'animal_cat', text: 'Cat', category: 'animals', emoji: '🐱'),
-      Word(id: 'animal_dog', text: 'Dog', category: 'animals', emoji: '🐶'),
-      Word(id: 'animal_lion', text: 'Lion', category: 'animals', emoji: '🦁'),
-      Word(id: 'animal_rabbit', text: 'Rabbit', category: 'animals', emoji: '🐰'),
-      Word(id: 'animal_tiger', text: 'Tiger', category: 'animals', emoji: '🐯'),
-      Word(id: 'animal_whale', text: 'Whale', category: 'animals', emoji: '🐳'),
-      Word(id: 'animal_fish', text: 'Fish', category: 'animals', emoji: '🐟'),
-      Word(id: 'animal_pig', text: 'Pig', category: 'animals', emoji: '🐷'),
+      Word(
+        id: 'animal_cat',
+        text: 'Cat',
+        category: 'animals',
+        emoji: '🐱',
+        imageAsset: 'assets/images/words/cat.png',
+      ),
+      Word(
+        id: 'animal_dog',
+        text: 'Dog',
+        category: 'animals',
+        emoji: '🐶',
+        imageAsset: 'assets/images/words/dog.png',
+      ),
+      Word(
+        id: 'animal_lion',
+        text: 'Lion',
+        category: 'animals',
+        emoji: '🦁',
+        imageAsset: 'assets/images/words/lion.png',
+      ),
+      Word(
+        id: 'animal_rabbit',
+        text: 'Rabbit',
+        category: 'animals',
+        emoji: '🐰',
+        imageAsset: 'assets/images/words/rabbit.png',
+      ),
+      Word(
+        id: 'animal_tiger',
+        text: 'Tiger',
+        category: 'animals',
+        emoji: '🐯',
+        imageAsset: 'assets/images/words/tiger.png',
+      ),
+      Word(
+        id: 'animal_whale',
+        text: 'Whale',
+        category: 'animals',
+        emoji: '🐳',
+        imageAsset: 'assets/images/words/whale.png',
+      ),
+      Word(
+        id: 'animal_fish',
+        text: 'Fish',
+        category: 'animals',
+        emoji: '🐟',
+        imageAsset: 'assets/images/words/fish.png',
+      ),
+      Word(
+        id: 'animal_pig',
+        text: 'Pig',
+        category: 'animals',
+        emoji: '🐷',
+        imageAsset: 'assets/images/words/pig.png',
+      ),
     ],
+    imageAsset: 'assets/images/words/cat.png',
   ),
   WordCategory(
     id: 'colors',
@@ -42,13 +92,50 @@ const List<WordCategory> wordCategories = [
     emoji: '🍓',
     colorValue: 0xFFFF8A65,
     words: [
-      Word(id: 'fruit_apple', text: 'Apple', category: 'fruits', emoji: '🍎'),
-      Word(id: 'fruit_orange', text: 'Orange', category: 'fruits', emoji: '🍊'),
-      Word(id: 'fruit_grapes', text: 'Grapes', category: 'fruits', emoji: '🍇'),
-      Word(id: 'fruit_banana', text: 'Banana', category: 'fruits', emoji: '🍌'),
-      Word(id: 'fruit_strawberry', text: 'Strawberry', category: 'fruits', emoji: '🍓'),
-      Word(id: 'fruit_mango', text: 'Mango', category: 'fruits', emoji: '🥭'),
+      Word(
+        id: 'fruit_apple',
+        text: 'Apple',
+        category: 'fruits',
+        emoji: '🍎',
+        imageAsset: 'assets/images/words/apple.png',
+      ),
+      Word(
+        id: 'fruit_orange',
+        text: 'Orange',
+        category: 'fruits',
+        emoji: '🍊',
+        imageAsset: 'assets/images/words/orange.png',
+      ),
+      Word(
+        id: 'fruit_grapes',
+        text: 'Grapes',
+        category: 'fruits',
+        emoji: '🍇',
+        imageAsset: 'assets/images/words/grapes.png',
+      ),
+      Word(
+        id: 'fruit_banana',
+        text: 'Banana',
+        category: 'fruits',
+        emoji: '🍌',
+        imageAsset: 'assets/images/words/banana.png',
+      ),
+      Word(
+        id: 'fruit_strawberry',
+        text: 'Strawberry',
+        category: 'fruits',
+        emoji: '🍓',
+        imageAsset: 'assets/images/words/strawberry.png',
+      ),
+      Word(
+        id: 'fruit_mango',
+        text: 'Mango',
+        category: 'fruits',
+        emoji: '🥭',
+        imageAsset: 'assets/images/words/mango.png',
+      ),
     ],
+    imageAsset: 'assets/images/words/strawberry.png',
   ),
   WordCategory(
     id: 'numbers',

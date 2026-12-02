@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_colors.dart';
+
 /// Gentle route transitions for the whole app (Step 2d).
 ///
 /// Every screen change uses the same soft fade with a tiny settle
@@ -9,31 +11,59 @@ import 'package:flutter/material.dart';
 /// paints its own background colour. In calm mode the transition runs
 /// slower (500ms instead of 320ms) to match the gentler pacing.
 class GentlePageRoute<T> extends PageRouteBuilder<T> {
-  GentlePageRoute({
-    required Widget page,
-    required bool calm,
-    super.settings,
-  }) : super(
-          pageBuilder: (context, animation, secondaryAnimation) => page,
-          transitionDuration: Duration(
-            milliseconds: calm ? 500 : 320,
-          ),
-          reverseTransitionDuration: Duration(
-            milliseconds: calm ? 500 : 320,
-          ),
-          transitionsBuilder:
-              (context, animation, secondaryAnimation, child) {
-            final CurvedAnimation curved = CurvedAnimation(
-              parent: animation,
-              curve: calm ? Curves.easeInOut : Curves.easeOutCubic,
-            );
-            return FadeTransition(
-              opacity: curved,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.98, end: 1.0).animate(curved),
-                child: child,
-              ),
-            );
-          },
-        );
+  GentlePageRoute({required Widget page, required bool calm, super.settings})
+    : super(
+        pageBuilder: (context, animation, secondaryAnimation) => page,
+        transitionDuration: Duration(milliseconds: calm ? 500 : 320),
+        reverseTransitionDuration: Duration(milliseconds: calm ? 500 : 320),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final CurvedAnimation curved = CurvedAnimation(
+            parent: animation,
+            curve: calm ? Curves.easeInOut : Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.98, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+}
+
+/// Shows a dialog with the same gentle fade/settle language as page
+/// navigation. The barrier is a soft warm brown rather than harsh
+/// black, and Calm Mode slows the entrance and exit.
+Future<T?> showGentleDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required bool calm,
+  bool barrierDismissible = true,
+}) {
+  final Duration duration = Duration(milliseconds: calm ? 500 : 320);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: AppColors.ink.withValues(alpha: 0.28),
+    transitionDuration: duration,
+    pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      return builder(dialogContext);
+    },
+    transitionBuilder: (context, animation, secondaryAnimation, child) {
+      final CurvedAnimation curved = CurvedAnimation(
+        parent: animation,
+        curve: calm ? Curves.easeInOut : Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
 }

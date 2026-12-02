@@ -14,7 +14,9 @@ import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
 import '../widgets/game_bits.dart';
+import '../widgets/illustration.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/page_transitions.dart';
 import '../widgets/world_decor.dart';
 
 /// Letter Lagoon — ABC & Phonics Playground (Step 2b).
@@ -120,8 +122,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   }
 
   void _startFindRound() {
-    final List<LetterWord> pool = List<LetterWord>.of(alphabetWords)
-      ..shuffle();
+    final List<LetterWord> pool = List<LetterWord>.of(alphabetWords)..shuffle();
     final LetterWord target = pool.firstWhere(
       (letterWord) => letterWord != _target,
       orElse: () => pool.first,
@@ -155,14 +156,17 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
         _acceptingInput = false;
         _roundStars += 1;
         _celebrating = true;
-        _praise = AppConstants.praisePhrases[
-            math.Random().nextInt(AppConstants.praisePhrases.length)];
+        _praise =
+            AppConstants.praisePhrases[math.Random().nextInt(
+              AppConstants.praisePhrases.length,
+            )];
         _finn = MascotExpression.cheer;
       });
       await celebrateHaptic(calm);
       _audio.playStar();
-      final List<String> unlocked =
-          await _progress.addStars(AppConstants.gameAbc);
+      final List<String> unlocked = await _progress.addStars(
+        AppConstants.gameAbc,
+      );
       if (!mounted) return;
       _newStickers.addAll(unlocked);
       Future<void>.delayed(gentleDuration(900, calm), () {
@@ -192,13 +196,12 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     final String stickerLine = _newStickers.isEmpty
         ? ''
         : '\nNew sticker: ${_newStickers.map((id) => allStickers.firstWhere((s) => s.id == id).name).join(', ')}!';
-    showDialog<void>(
+    showGentleDialog<void>(
       context: context,
+      calm: context.read<SettingsService>().calmMode,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -208,8 +211,11 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
               animate: false,
             ),
             const SizedBox(height: 16),
-            const Text('You did it!',
-                style: AppTextStyles.heading, textAlign: TextAlign.center),
+            const Text(
+              'You did it!',
+              style: AppTextStyles.heading,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
             Text(
               'You found $_roundStars out of $_totalRounds letters!$stickerLine',
@@ -265,7 +271,10 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             color: Colors.white,
             shadows: const [
               Shadow(
-                  color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1))
+                color: Color(0x40000000),
+                blurRadius: 3,
+                offset: Offset(0, 1),
+              ),
             ],
           ),
         ),
@@ -310,8 +319,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
@@ -490,9 +498,10 @@ class _ModeButton extends StatelessWidget {
             shadows: active
                 ? const [
                     Shadow(
-                        color: Color(0x40000000),
-                        blurRadius: 2,
-                        offset: Offset(0, 1))
+                      color: Color(0x40000000),
+                      blurRadius: 2,
+                      offset: Offset(0, 1),
+                    ),
                   ]
                 : null,
           ),
@@ -553,12 +562,19 @@ class _LetterHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(letterWord.emoji,
-                      style: const TextStyle(fontSize: 52)),
+                  SoftIllustration(
+                    assetPath: letterWord.imageAsset,
+                    fallbackEmoji: letterWord.emoji,
+                    size: 76,
+                    borderRadius: 24,
+                    semanticsLabel: letterWord.word,
+                  ),
                   const SizedBox(height: 2),
-                  Text(letterWord.word,
-                      style: AppTextStyles.heading,
-                      textAlign: TextAlign.left),
+                  Text(
+                    letterWord.word,
+                    style: AppTextStyles.heading,
+                    textAlign: TextAlign.left,
+                  ),
                   Text(
                     'Sound: ${letterWord.phonics}',
                     style: AppTextStyles.caption,

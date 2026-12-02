@@ -76,9 +76,7 @@ class _MascotWidgetState extends State<MascotWidget>
     // Calm mode: Finn floats much more slowly (the bounce controller
     // runs ~1.75x slower). The amplitude is softened in build().
     final bool calm = context.read<SettingsService>().calmMode;
-    _bounceController.duration = Duration(
-      milliseconds: calm ? 2800 : 1600,
-    );
+    _bounceController.duration = Duration(milliseconds: calm ? 2800 : 1600);
   }
 
   void _scheduleBlink() {
@@ -124,6 +122,11 @@ class _MascotWidgetState extends State<MascotWidget>
           Image.asset(
             _assets[widget.expression]!,
             fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => Container(
+              color: const Color(0xFFBFE6F5),
+              alignment: Alignment.center,
+              child: Text('🦊', style: TextStyle(fontSize: widget.size * 0.55)),
+            ),
           ),
           // Blink overlay: fur-coloured ovals over the eyes.
           AnimatedOpacity(

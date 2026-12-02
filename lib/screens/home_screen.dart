@@ -49,9 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
       Future<void>.delayed(const Duration(milliseconds: 700), () {
         if (!mounted || _greeted) return;
         _greeted = true;
-        context
-            .read<AudioService>()
-            .speak(AppConstants.greetings[_greetingIndex]);
+        context.read<AudioService>().speak(
+          AppConstants.greetings[_greetingIndex],
+        );
       });
     });
   }
@@ -70,38 +70,26 @@ class _HomeScreenState extends State<HomeScreen> {
     audio.playPop();
     if (island.id == AppConstants.gameAbc) {
       Navigator.of(context).push(
-        GentlePageRoute<void>(
-          page: const AbcPlaygroundScreen(),
-          calm: calm,
-        ),
+        GentlePageRoute<void>(page: const AbcPlaygroundScreen(), calm: calm),
       );
       return;
     }
     if (island.id == AppConstants.gameWords) {
-      Navigator.of(context).push(
-        GentlePageRoute<void>(
-          page: const WordsWorldScreen(),
-          calm: calm,
-        ),
-      );
+      Navigator.of(
+        context,
+      ).push(GentlePageRoute<void>(page: const WordsWorldScreen(), calm: calm));
       return;
     }
     if (island.id == AppConstants.gameListen) {
       Navigator.of(context).push(
-        GentlePageRoute<void>(
-          page: const ListeningLakeScreen(),
-          calm: calm,
-        ),
+        GentlePageRoute<void>(page: const ListeningLakeScreen(), calm: calm),
       );
       return;
     }
     if (island.id == AppConstants.gameDiscovery) {
-      Navigator.of(context).push(
-        GentlePageRoute<void>(
-          page: const ColorCoveScreen(),
-          calm: calm,
-        ),
-      );
+      Navigator.of(
+        context,
+      ).push(GentlePageRoute<void>(page: const ColorCoveScreen(), calm: calm));
       return;
     }
   }
@@ -112,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final int totalStars = context.watch<ProgressService>().totalStars;
 
     return Scaffold(
+      backgroundColor: calm ? AppColors.calmCream : AppColors.cream,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -159,18 +148,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         childAspectRatio: 1.18,
                         physics: const NeverScrollableScrollPhysics(),
                         children: _islands
-                            .map((island) => _IslandCard(
-                                  island: island,
-                                  calm: calm,
-                                  onTap: () => _onIslandTap(island),
-                                ))
+                            .map(
+                              (island) => _IslandCard(
+                                island: island,
+                                calm: calm,
+                                onTap: () => _onIslandTap(island),
+                              ),
+                            )
                             .toList(),
                       ),
                     ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -228,10 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              AppConstants.appName,
-              style: AppTextStyles.appTitle,
-            ),
+            child: Text(AppConstants.appName, style: AppTextStyles.appTitle),
           ),
           _RoundIconButton(
             icon: settings.soundOn
@@ -246,9 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(width: 8),
           _RoundIconButton(
-            icon: calm
-                ? Icons.nightlight_round
-                : Icons.wb_sunny_rounded,
+            icon: calm ? Icons.nightlight_round : Icons.wb_sunny_rounded,
             onPressed: () async {
               final AudioService audio = context.read<AudioService>();
               final bool next = !calm;
@@ -262,8 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildFinnRow(bool calm) {
-    final bool greetingArabic =
-        context.watch<SettingsService>().greetingArabic;
+    final bool greetingArabic = context.watch<SettingsService>().greetingArabic;
     final String greeting = greetingArabic
         ? AppConstants.greetingsAr[_greetingIndex]
         : AppConstants.greetings[_greetingIndex];
@@ -291,10 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              child: Text(
-                greeting,
-                style: AppTextStyles.speechBubble,
-              ),
+              child: Text(greeting, style: AppTextStyles.speechBubble),
             ),
           ),
         ],

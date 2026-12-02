@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/word.dart';
+import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
+import 'illustration.dart';
 
 /// Real colours for the colour words, so the child sees the actual
 /// colour instead of a coloured-dot emoji.
@@ -20,8 +22,9 @@ const Map<String, Color> _colorSwatches = <String, Color>{
 
 /// One big tappable word card (shared by Word Woods and Listening Lake).
 ///
-/// The illustration depends on the category: a big numeral for
-/// numbers, a real colour circle for colours, a big emoji otherwise.
+/// The illustration depends on the category: a friendly numeral badge
+/// for numbers, a glossy real-colour circle for colours, and cohesive
+/// generated artwork (with emoji fallback) for animals and fruits.
 /// [wiggleKey] > 0 makes the card do a gentle hint wiggle.
 class WordTile extends StatefulWidget {
   const WordTile({
@@ -51,37 +54,87 @@ class _WordTileState extends State<WordTile> {
   Widget _illustration() {
     if (widget.categoryId == 'numbers') {
       final String digit = widget.word.id.split('_').last;
-      return Text(
-        digit,
-        style: TextStyle(
-          fontSize: 68,
-          fontWeight: FontWeight.w900,
-          color: Color.lerp(widget.color, Colors.black, 0.2) ?? widget.color,
-          height: 1.0,
+      return Container(
+        width: 84,
+        height: 84,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.cream,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 4),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.10),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Text(
+          digit,
+          style: TextStyle(
+            fontSize: digit.length > 1 ? 52 : 64,
+            fontWeight: FontWeight.w900,
+            color: Color.lerp(widget.color, Colors.black, 0.22) ?? widget.color,
+            height: 1.0,
+          ),
         ),
       );
     }
     if (widget.categoryId == 'colors') {
       final Color swatch = _colorSwatches[widget.word.text] ?? widget.color;
       return Container(
-        width: 68,
-        height: 68,
+        width: 84,
+        height: 84,
         decoration: BoxDecoration(
           color: swatch,
           shape: BoxShape.circle,
-          border: Border.all(
-              color: Colors.black.withValues(alpha: 0.12), width: 3),
+          border: Border.all(color: Colors.white, width: 4),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 15,
+              top: 12,
+              child: Container(
+                width: 24,
+                height: 15,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.42),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Container(
+                margin: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.ink.withValues(alpha: 0.10),
+                    width: 2,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
       );
     }
-    return Text(widget.word.emoji, style: const TextStyle(fontSize: 60));
+    return SoftIllustration(
+      assetPath: widget.word.imageAsset,
+      fallbackEmoji: widget.word.emoji,
+      size: 92,
+      borderRadius: 26,
+      semanticsLabel: widget.word.text,
+    );
   }
 
   @override
@@ -91,8 +144,7 @@ class _WordTileState extends State<WordTile> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(28),
         border: widget.visited
-            ? Border.all(
-                color: widget.color.withValues(alpha: 0.7), width: 3)
+            ? Border.all(color: widget.color.withValues(alpha: 0.7), width: 3)
             : null,
         boxShadow: [
           BoxShadow(
@@ -118,8 +170,11 @@ class _WordTileState extends State<WordTile> {
           if (widget.visited)
             const Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Icon(Icons.check_circle_rounded,
-                  size: 20, color: Color(0xFF58B368)),
+              child: Icon(
+                Icons.check_circle_rounded,
+                size: 20,
+                color: Color(0xFF58B368),
+              ),
             ),
         ],
       ),

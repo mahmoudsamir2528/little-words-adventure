@@ -8,6 +8,7 @@ import '../services/progress/progress_service.dart';
 import '../services/progress/settings_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
+import '../widgets/illustration.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/progress_bar.dart';
 
@@ -70,8 +71,7 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
               itemCount: allStickers.length,
               itemBuilder: (context, index) {
                 final Sticker sticker = allStickers[index];
-                final bool unlocked =
-                    progress.isStickerUnlocked(sticker.id);
+                final bool unlocked = progress.isStickerUnlocked(sticker.id);
                 return _StickerTile(
                   sticker: sticker,
                   unlocked: unlocked,
@@ -106,8 +106,7 @@ class _NewStickerBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Sticker sticker =
-        allStickers.firstWhere((s) => s.id == stickerId);
+    final Sticker sticker = allStickers.firstWhere((s) => s.id == stickerId);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Container(
@@ -133,7 +132,7 @@ class _NewStickerBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'New sticker: ${sticker.name} ${sticker.emoji}',
+                'New sticker: ${sticker.name}!',
                 style: AppTextStyles.speechBubble,
               ),
             ),
@@ -167,10 +166,7 @@ class _AllCollectedBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const MascotWidget(
-              expression: MascotExpression.cheer,
-              size: 56,
-            ),
+            const MascotWidget(expression: MascotExpression.cheer, size: 56),
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
@@ -214,9 +210,7 @@ class _StickerTileState extends State<_StickerTile> {
     final AudioService audio = context.read<AudioService>();
     final Widget tile = Container(
       decoration: BoxDecoration(
-        color: widget.unlocked
-            ? Colors.white
-            : Colors.grey.shade200,
+        color: widget.unlocked ? Colors.white : Colors.grey.shade200,
         borderRadius: BorderRadius.circular(28),
         border: widget.isNew
             ? Border.all(color: const Color(0xFFFFB300), width: 3)
@@ -234,10 +228,30 @@ class _StickerTileState extends State<_StickerTile> {
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                widget.unlocked ? widget.sticker.emoji : '🔒',
-                style: const TextStyle(fontSize: 52),
-              ),
+              if (widget.unlocked)
+                SoftIllustration(
+                  assetPath: widget.sticker.imageAsset,
+                  fallbackEmoji: widget.sticker.emoji,
+                  size: 82,
+                  borderRadius: 26,
+                  semanticsLabel: widget.sticker.name,
+                )
+              else
+                Container(
+                  width: 82,
+                  height: 82,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: Colors.white, width: 3),
+                  ),
+                  child: const Icon(
+                    Icons.lock_rounded,
+                    size: 42,
+                    color: AppColors.inkSoft,
+                  ),
+                ),
               const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -265,8 +279,10 @@ class _StickerTileState extends State<_StickerTile> {
               top: 10,
               right: 10,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFB300),
                   borderRadius: BorderRadius.circular(12),

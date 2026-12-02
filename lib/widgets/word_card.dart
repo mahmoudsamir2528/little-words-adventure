@@ -70,6 +70,10 @@ class _WordCardState extends State<WordCard> {
                     width: widget.size * 0.6,
                     height: widget.size * 0.6,
                     fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Text(
+                      widget.emoji,
+                      style: TextStyle(fontSize: widget.size * 0.45),
+                    ),
                   ),
                 )
               else

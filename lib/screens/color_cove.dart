@@ -15,6 +15,7 @@ import '../utils/constants.dart';
 import '../widgets/big_button.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/page_transitions.dart';
 import '../widgets/world_decor.dart';
 
 /// Color Cove — Discovery & Color/Shape Play (Step 2c).
@@ -106,8 +107,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
 
   void _onExploreTap(_CoveItem item) {
     final bool isColor = item.shapeKind == null;
-    final Set<String> visited =
-        isColor ? _visitedColors : _visitedShapes;
+    final Set<String> visited = isColor ? _visitedColors : _visitedShapes;
     final bool firstVisit = visited.add(item.id);
     setState(() {
       _finn = MascotExpression.happy;
@@ -119,8 +119,9 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
         ? _CoveItem.colors
         : _CoveItem.shapes;
     final bool sectionComplete = visited.length >= section.length;
-    final bool bonusAwarded =
-        isColor ? _colorsBonusAwarded : _shapesBonusAwarded;
+    final bool bonusAwarded = isColor
+        ? _colorsBonusAwarded
+        : _shapesBonusAwarded;
     if (sectionComplete && !bonusAwarded) {
       if (isColor) {
         _colorsBonusAwarded = true;
@@ -132,8 +133,9 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   }
 
   Future<void> _awardSectionBonus(String section) async {
-    final List<String> unlocked =
-        await _progress.addStars(AppConstants.gameDiscovery);
+    final List<String> unlocked = await _progress.addStars(
+      AppConstants.gameDiscovery,
+    );
     if (!mounted) return;
     _newStickers.addAll(unlocked);
     final bool calm = context.read<SettingsService>().calmMode;
@@ -182,9 +184,9 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   void _startFindRound() {
     final int round = _round + 1;
     final bool isColor = _roundIsColor(round);
-    final List<_CoveItem> pool =
-        List<_CoveItem>.of(isColor ? _CoveItem.colors : _CoveItem.shapes)
-          ..shuffle();
+    final List<_CoveItem> pool = List<_CoveItem>.of(
+      isColor ? _CoveItem.colors : _CoveItem.shapes,
+    )..shuffle();
     final _CoveItem target = pool.firstWhere(
       (item) => item != _target,
       orElse: () => pool.first,
@@ -219,14 +221,17 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
         _acceptingInput = false;
         _roundStars += 1;
         _celebrating = true;
-        _praise = AppConstants.praisePhrases[
-            math.Random().nextInt(AppConstants.praisePhrases.length)];
+        _praise =
+            AppConstants.praisePhrases[math.Random().nextInt(
+              AppConstants.praisePhrases.length,
+            )];
         _finn = MascotExpression.cheer;
       });
       await celebrateHaptic(calm);
       _audio.playStar();
-      final List<String> unlocked =
-          await _progress.addStars(AppConstants.gameDiscovery);
+      final List<String> unlocked = await _progress.addStars(
+        AppConstants.gameDiscovery,
+      );
       if (!mounted) return;
       _newStickers.addAll(unlocked);
       Future<void>.delayed(gentleDuration(900, calm), () {
@@ -256,13 +261,12 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
     final String stickerLine = _newStickers.isEmpty
         ? ''
         : '\nNew sticker: ${_newStickers.map((id) => allStickers.firstWhere((s) => s.id == id).name).join(', ')}!';
-    showDialog<void>(
+    showGentleDialog<void>(
       context: context,
+      calm: context.read<SettingsService>().calmMode,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -272,8 +276,11 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
               animate: false,
             ),
             const SizedBox(height: 16),
-            const Text('You did it!',
-                style: AppTextStyles.heading, textAlign: TextAlign.center),
+            const Text(
+              'You did it!',
+              style: AppTextStyles.heading,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
             Text(
               'You found $_roundStars out of $_totalRounds! $stickerLine',
@@ -317,7 +324,10 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   @override
   Widget build(BuildContext context) {
     final bool calm = context.watch<SettingsService>().calmMode;
-    final Color accent = AppColors.islandColor(AppConstants.gameDiscovery, calm);
+    final Color accent = AppColors.islandColor(
+      AppConstants.gameDiscovery,
+      calm,
+    );
     final Color accentDeep = Color.lerp(accent, Colors.black, 0.18) ?? accent;
 
     return Scaffold(
@@ -329,7 +339,10 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
             color: Colors.white,
             shadows: const [
               Shadow(
-                  color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1))
+                color: Color(0x40000000),
+                blurRadius: 3,
+                offset: Offset(0, 1),
+              ),
             ],
           ),
         ),
@@ -387,12 +400,12 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              Expanded(
-                child: _finding ? _buildFindGrid() : _buildExplore(),
-              ),
+              Expanded(child: _finding ? _buildFindGrid() : _buildExplore()),
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
+                ),
                 child: BigButton(
                   label: _finding ? 'Back to exploring' : 'Find it!',
                   icon: _finding
@@ -419,8 +432,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
@@ -541,22 +553,24 @@ class _CoveItem {
   });
 
   factory _CoveItem.color(CoveColor coveColor) => _CoveItem._(
-        id: coveColor.id,
-        name: coveColor.name,
-        color: Color(coveColor.colorValue),
-      );
+    id: coveColor.id,
+    name: coveColor.name,
+    color: Color(coveColor.colorValue),
+  );
 
   factory _CoveItem.shape(CoveShape coveShape) => _CoveItem._(
-        id: coveShape.id,
-        name: coveShape.name,
-        color: Color(coveShape.colorValue),
-        shapeKind: coveShape.kind,
-      );
+    id: coveShape.id,
+    name: coveShape.name,
+    color: Color(coveShape.colorValue),
+    shapeKind: coveShape.kind,
+  );
 
-  static final List<_CoveItem> colors =
-      coveColors.map(_CoveItem.color).toList();
-  static final List<_CoveItem> shapes =
-      coveShapes.map(_CoveItem.shape).toList();
+  static final List<_CoveItem> colors = coveColors
+      .map(_CoveItem.color)
+      .toList();
+  static final List<_CoveItem> shapes = coveShapes
+      .map(_CoveItem.shape)
+      .toList();
 
   final String id;
   final String name;
@@ -607,13 +621,40 @@ class _CoveTileState extends State<_CoveTile> {
       decoration: BoxDecoration(
         color: widget.item.color,
         shape: BoxShape.circle,
-        border: Border.all(
-            color: Colors.black.withValues(alpha: 0.12), width: 3),
+        border: Border.all(color: Colors.white, width: 4),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: size * 0.18,
+            top: size * 0.14,
+            child: Container(
+              width: size * 0.28,
+              height: size * 0.17,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.42),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              margin: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.ink.withValues(alpha: 0.10),
+                  width: 2,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -653,8 +694,11 @@ class _CoveTileState extends State<_CoveTile> {
           if (widget.visited)
             const Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Icon(Icons.star_rounded,
-                  size: 18, color: Color(0xFFFFC93D)),
+              child: Icon(
+                Icons.star_rounded,
+                size: 18,
+                color: Color(0xFFFFC93D),
+              ),
             ),
         ],
       ),
@@ -706,11 +750,7 @@ class _CoveTileState extends State<_CoveTile> {
 /// A shape drawn in code (no image asset): circle, square, triangle,
 /// star, heart, or rectangle, in the given [color].
 class _ShapeIcon extends StatelessWidget {
-  const _ShapeIcon({
-    required this.kind,
-    required this.color,
-    this.size = 64,
-  });
+  const _ShapeIcon({required this.kind, required this.color, this.size = 64});
 
   final CoveShapeKind kind;
   final Color color;
@@ -736,60 +776,89 @@ class _ShapePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
+    final Path path = _shapePath(size);
+    // Soft offset shadow, saturated fill, warm outline and a small
+    // glossy highlight make the code-drawn shapes feel like part of
+    // the same sticker family as the generated illustrations.
+    canvas.save();
+    canvas.translate(0, 4);
+    canvas.drawPath(
+      path,
+      Paint()..color = Colors.black.withValues(alpha: 0.13),
+    );
+    canvas.restore();
+
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.ink.withValues(alpha: 0.16)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.34, size.height * 0.27),
+        width: size.width * 0.30,
+        height: size.height * 0.16,
+      ),
+      Paint()..color = Colors.white.withValues(alpha: 0.34),
+    );
+    canvas.restore();
+  }
+
+  Path _shapePath(Size size) {
     final double w = size.width;
     final double h = size.height;
     final Offset center = Offset(w / 2, h / 2);
-
     switch (kind) {
       case CoveShapeKind.circle:
-        canvas.drawCircle(center, math.min(w, h) * 0.44, paint);
+        return Path()..addOval(
+          Rect.fromCircle(center: center, radius: math.min(w, h) * 0.44),
+        );
       case CoveShapeKind.square:
-        canvas.drawRRect(
+        return Path()..addRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(
-                center: center, width: w * 0.82, height: h * 0.82),
-            const Radius.circular(10),
+            Rect.fromCenter(center: center, width: w * 0.82, height: h * 0.82),
+            const Radius.circular(14),
           ),
-          paint,
         );
       case CoveShapeKind.triangle:
-        canvas.drawPath(
-          Path()
-            ..moveTo(w / 2, h * 0.08)
-            ..lineTo(w * 0.92, h * 0.88)
-            ..lineTo(w * 0.08, h * 0.88)
-            ..close(),
-          paint,
-        );
+        return Path()
+          ..moveTo(w * 0.50, h * 0.10)
+          ..quadraticBezierTo(w * 0.55, h * 0.10, w * 0.60, h * 0.18)
+          ..lineTo(w * 0.88, h * 0.78)
+          ..quadraticBezierTo(w * 0.93, h * 0.90, w * 0.80, h * 0.90)
+          ..lineTo(w * 0.20, h * 0.90)
+          ..quadraticBezierTo(w * 0.07, h * 0.90, w * 0.12, h * 0.78)
+          ..lineTo(w * 0.40, h * 0.18)
+          ..quadraticBezierTo(w * 0.45, h * 0.10, w * 0.50, h * 0.10)
+          ..close();
       case CoveShapeKind.star:
-        canvas.drawPath(_starPath(center, math.min(w, h) * 0.46), paint);
+        return _starPath(center, math.min(w, h) * 0.46);
       case CoveShapeKind.heart:
-        canvas.drawPath(
-          Path()
-            ..moveTo(w / 2, h * 0.88)
-            ..cubicTo(w * 0.04, h * 0.55, w * 0.08, h * 0.06, w / 2, h * 0.32)
-            ..cubicTo(w * 0.92, h * 0.06, w * 0.96, h * 0.55, w / 2, h * 0.88)
-            ..close(),
-          paint,
-        );
+        return Path()
+          ..moveTo(w / 2, h * 0.90)
+          ..cubicTo(w * 0.03, h * 0.56, w * 0.07, h * 0.07, w / 2, h * 0.32)
+          ..cubicTo(w * 0.93, h * 0.07, w * 0.97, h * 0.56, w / 2, h * 0.90)
+          ..close();
       case CoveShapeKind.rectangle:
-        canvas.drawRRect(
+        return Path()..addRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(
-                center: center, width: w * 0.92, height: h * 0.56),
-            const Radius.circular(10),
+            Rect.fromCenter(center: center, width: w * 0.92, height: h * 0.58),
+            const Radius.circular(14),
           ),
-          paint,
         );
     }
   }
 
-  /// A five-pointed star centred on [center] with outer radius [r].
+  /// A soft five-pointed star centred on [center] with outer radius [r].
   Path _starPath(Offset center, double r) {
-    final double inner = r * 0.45;
+    final double inner = r * 0.52;
     final Path path = Path();
     for (int i = 0; i < 10; i++) {
       final double radius = i.isEven ? r : inner;
@@ -845,21 +914,23 @@ class _CoveBubblesPainter extends CustomPainter {
     final Paint fill = Paint()
       ..color = bubbleColor.withValues(alpha: 0.5)
       ..style = PaintingStyle.fill;
-    for (final (Offset center, double radius, bool filled) in <
-        (Offset, double, bool)>[
-      (Offset(size.width * 0.12, size.height * 0.62), 10, false),
-      (Offset(size.width * 0.30, size.height * 0.38), 7, true),
-      (Offset(size.width * 0.52, size.height * 0.70), 12, false),
-      (Offset(size.width * 0.72, size.height * 0.42), 8, true),
-      (Offset(size.width * 0.88, size.height * 0.66), 10, false),
-    ]) {
+    for (final (Offset center, double radius, bool filled)
+        in <(Offset, double, bool)>[
+          (Offset(size.width * 0.12, size.height * 0.62), 10, false),
+          (Offset(size.width * 0.30, size.height * 0.38), 7, true),
+          (Offset(size.width * 0.52, size.height * 0.70), 12, false),
+          (Offset(size.width * 0.72, size.height * 0.42), 8, true),
+          (Offset(size.width * 0.88, size.height * 0.66), 10, false),
+        ]) {
       canvas.drawCircle(center, radius, filled ? fill : stroke);
     }
     // One soft wave line across the very bottom.
     final Path wave = Path()..moveTo(-4, size.height * 0.92);
     for (double x = 0; x <= size.width + 4; x += 8) {
-      wave.lineTo(x,
-          size.height * 0.92 + math.sin((x / size.width) * math.pi * 2) * 4);
+      wave.lineTo(
+        x,
+        size.height * 0.92 + math.sin((x / size.width) * math.pi * 2) * 4,
+      );
     }
     canvas.drawPath(
       wave,

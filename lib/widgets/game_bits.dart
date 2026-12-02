@@ -6,9 +6,8 @@ import 'star_burst.dart';
 
 /// Calm-aware pacing for celebration delays: in calm mode everything
 /// runs ~1.5x slower so the moment feels unhurried.
-Duration gentleDuration(int milliseconds, bool calm) => Duration(
-      milliseconds: calm ? (milliseconds * 3) ~/ 2 : milliseconds,
-    );
+Duration gentleDuration(int milliseconds, bool calm) =>
+    Duration(milliseconds: calm ? (milliseconds * 3) ~/ 2 : milliseconds);
 
 /// A soft tap on correct answers. Skipped in calm mode, where the
 /// experience stays still and quiet. Safe on platforms without a
@@ -30,7 +29,11 @@ Future<void> celebrateHaptic(bool calm) async {
 /// - [RoundIconButton]: a big round speaker button for replaying a
 ///   spoken prompt.
 class CelebrationOverlay extends StatelessWidget {
-  const CelebrationOverlay({super.key, required this.praise, required this.calm});
+  const CelebrationOverlay({
+    super.key,
+    required this.praise,
+    required this.calm,
+  });
 
   final String praise;
   final bool calm;
@@ -38,33 +41,48 @@ class CelebrationOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
-      child: Container(
-        color: Colors.white.withValues(alpha: 0.45),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (calm)
-                const Icon(
-                  Icons.star_rounded,
-                  size: 110,
-                  color: Color(0xFFFFD93D),
-                )
-              else
-                const StarBurst(size: 120),
-              const SizedBox(height: 12),
-              Text(
-                praise,
-                style: AppTextStyles.heading.copyWith(
-                  shadows: const [
-                    Shadow(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: Duration(milliseconds: calm ? 500 : 320),
+        curve: calm ? Curves.easeInOut : Curves.easeOutCubic,
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.scale(
+              scale: calm ? 1.0 : 0.97 + (0.03 * value),
+              child: child,
+            ),
+          );
+        },
+        child: Container(
+          color: Colors.white.withValues(alpha: 0.45),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (calm)
+                  const Icon(
+                    Icons.star_rounded,
+                    size: 110,
+                    color: Color(0xFFFFD93D),
+                  )
+                else
+                  const StarBurst(size: 120),
+                const SizedBox(height: 12),
+                Text(
+                  praise,
+                  style: AppTextStyles.heading.copyWith(
+                    shadows: const [
+                      Shadow(
                         color: Color(0xFFFFFFFF),
                         blurRadius: 12,
-                        offset: Offset(0, 0))
-                  ],
+                        offset: Offset(0, 0),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -73,11 +91,12 @@ class CelebrationOverlay extends StatelessWidget {
 }
 
 class RoundIconButton extends StatelessWidget {
-  const RoundIconButton(
-      {super.key,
-      required this.icon,
-      required this.color,
-      required this.onPressed});
+  const RoundIconButton({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+  });
 
   final IconData icon;
   final Color color;
