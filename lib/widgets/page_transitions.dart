@@ -30,7 +30,10 @@ class GentlePageRoute<T> extends PageRouteBuilder<T> {
           return FadeTransition(
             opacity: curved,
             child: ScaleTransition(
-              scale: Tween<double>(begin: 0.98, end: 1.0).animate(curved),
+              scale: Tween<double>(
+                begin: calm ? 0.995 : 0.98,
+                end: 1.0,
+              ).animate(curved),
               child: child,
             ),
           );
@@ -66,7 +69,10 @@ Future<T?> showGentleDialog<T>({
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+          scale: Tween<double>(
+            begin: calm ? 0.99 : 0.96,
+            end: 1.0,
+          ).animate(curved),
           child: child,
         ),
       );

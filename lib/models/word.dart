@@ -30,7 +30,6 @@ class LetterWord {
   const LetterWord({
     required this.letter,
     required this.word,
-    required this.phonics,
     required this.emoji,
     this.imageAsset,
   });
@@ -41,9 +40,15 @@ class LetterWord {
   /// Example word, e.g. "Apple".
   final String word;
 
-  /// Kid-friendly sound spelling, e.g. "ah as in apple".
-  /// Deliberately contains no IPA/slash notation.
-  final String phonics;
+  /// Clean helper text shown beside the speaker cue, e.g.
+  /// "D is for Dog". This deliberately avoids IPA, slashes, and
+  /// awkward isolated sound spellings; the initial sound is taught
+  /// naturally through the example word itself.
+  String get helperText => '$letter is for $word';
+
+  /// Natural TTS phrase for a letter tap/prompt, e.g.
+  /// "D! D is for Dog!".
+  String get spokenPhrase => '$letter! $helperText!';
 
   /// Emoji fallback if the illustration asset cannot load.
   final String emoji;

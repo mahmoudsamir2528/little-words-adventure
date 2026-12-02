@@ -50,6 +50,8 @@ void main() {
     expect(find.text('Word Woods'), findsOneWidget);
     expect(find.text('Listening Lake'), findsOneWidget);
     expect(find.text('Color Cove'), findsOneWidget);
+    expect(find.text('Sound on'), findsOneWidget);
+    expect(find.text('Calm off'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     // Let Finn's delayed home greeting fire before disposal.

@@ -42,16 +42,42 @@ class AppColors {
   static const Color lake = Color(0xFF2EC4B6); // Listening Lake (teal)
   static const Color cove = Color(0xFF9B7EDE); // Color Cove (purple)
 
-  static const Color lagoonCalm = Color(0xFF8FC9E2);
-  static const Color woodsCalm = Color(0xFF93C9A0);
-  static const Color lakeCalm = Color(0xFF8ED0C8);
-  static const Color coveCalm = Color(0xFFC0AEE6);
+  static const Color lagoonCalm = Color(0xFF5FA8C9);
+  static const Color woodsCalm = Color(0xFF6FA87B);
+  static const Color lakeCalm = Color(0xFF55ADA3);
+  static const Color coveCalm = Color(0xFF927FC0);
+
+  /// Warm card surface. Calm Mode is visibly softer than plain white
+  /// while keeping dark text at full contrast.
+  static Color card(bool calm) => calm ? const Color(0xFFFFFCF3) : cardWhite;
+
+  /// Slightly deeper soft surface for locked/secondary states.
+  static Color softSurface(bool calm) =>
+      calm ? const Color(0xFFF3EAD9) : const Color(0xFFF1F1F1);
+
+  /// Star/reward gold. Calm Mode softens it without making the reward
+  /// disappear against cream/white.
+  static Color star(bool calm) =>
+      calm ? const Color(0xFFF0BE4F) : const Color(0xFFFFB300);
+
+  /// Pastel-ise a saturated accent for Calm Mode by blending it
+  /// toward calm cream. Semantic colours (the actual red/blue/etc.
+  /// being taught) should not be passed through this helper.
+  static Color calmify(Color color, bool calm, {double amount = 0.34}) {
+    if (!calm) return color;
+    return Color.lerp(color, calmCream, amount) ?? color;
+  }
+
+  /// A readable deep companion for gradients/app bars/buttons. Calm
+  /// accents start softer, so they are deepened a little more to keep
+  /// white labels legible.
+  static Color deep(Color color, bool calm) {
+    return Color.lerp(color, Colors.black, calm ? 0.27 : 0.18) ?? color;
+  }
 
   /// Background gradient for the home map.
   static List<Color> backgroundGradient(bool calm) {
-    return calm
-        ? const [calmSky, calmCream]
-        : const [sky, cream];
+    return calm ? const [calmSky, calmCream] : const [sky, cream];
   }
 
   /// Island colour, calm-aware.

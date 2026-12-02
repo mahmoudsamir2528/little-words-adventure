@@ -111,7 +111,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Letter Lagoon uses a friendly sound cue, not IPA', (
+  testWidgets('Letter Lagoon uses clean helper phrasing, not IPA', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -130,7 +130,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('ah as in apple'), findsOneWidget);
+    expect(find.text('A is for Apple'), findsOneWidget);
     expect(find.textContaining('/a/'), findsNothing);
     expect(tester.takeException(), isNull);
 

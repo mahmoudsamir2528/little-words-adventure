@@ -37,6 +37,65 @@ class LittleWordsApp extends StatelessWidget {
             borderRadius: BorderRadius.circular(28),
           ),
         ),
+        cardTheme: CardThemeData(
+          color: AppColors.card(calm),
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.black.withValues(alpha: calm ? 0.08 : 0.12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return Colors.white;
+            }
+            return calm ? AppColors.calmCream : Colors.white;
+          }),
+          trackColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return calm ? AppColors.woodsCalm : AppColors.woods;
+            }
+            return calm
+                ? AppColors.calmLavender.withValues(alpha: 0.55)
+                : Colors.grey.shade300;
+          }),
+          trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(72, 56),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.ink,
+            minimumSize: const Size(72, 56),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.ink,
+            side: BorderSide(
+              color: calm ? AppColors.calmLavender : AppColors.lavender,
+              width: 2,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+        ),
+        progressIndicatorTheme: ProgressIndicatorThemeData(
+          color: calm ? AppColors.calmCoral : AppColors.coral,
+          linearTrackColor: AppColors.card(calm),
+          circularTrackColor: AppColors.card(calm),
+        ),
         snackBarTheme: SnackBarThemeData(
           backgroundColor: AppColors.ink,
           contentTextStyle: const TextStyle(

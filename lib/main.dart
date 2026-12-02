@@ -20,7 +20,13 @@ Future<void> main() async {
 
   await settings.init();
   await progress.init();
-  await audio.init(settings.settings);
+  try {
+    await audio.init(settings.settings);
+  } catch (_) {
+    // Audio/TTS initialisation must never block the game from opening.
+    // Bundled pictures/effects and all gameplay remain usable silently
+    // if a platform audio engine is unavailable.
+  }
 
   settings.addListener(() {
     audio.syncFromSettings(settings.settings);

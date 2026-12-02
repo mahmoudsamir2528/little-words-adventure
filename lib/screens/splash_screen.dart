@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/progress/settings_service.dart';
+import '../utils/app_assets.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
@@ -16,7 +17,7 @@ import 'home_screen.dart';
 ///
 /// The native launch background and this screen share the same cream
 /// base, then Finn and the title settle in gently before a soft fade
-/// to the home map. Calm Mode keeps Finn still and uses the slower
+/// to the home map. Calm Mode keeps Finn almost still and uses the slower
 /// end of the same short timing window.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -45,6 +46,9 @@ class _SplashScreenState extends State<SplashScreen>
       _controller.forward();
     }
     _timer = Timer(Duration(milliseconds: calm ? 1750 : 1450), _goHome);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppAssetPreloader.precacheKeyImages(context);
+    });
   }
 
   void _goHome() {
@@ -98,7 +102,10 @@ class _SplashScreenState extends State<SplashScreen>
                 child: FadeTransition(
                   opacity: curved,
                   child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+                    scale: Tween<double>(
+                      begin: calm ? 0.995 : 0.96,
+                      end: 1.0,
+                    ).animate(curved),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 28),
                       child: Column(
@@ -107,7 +114,7 @@ class _SplashScreenState extends State<SplashScreen>
                           MascotWidget(
                             expression: MascotExpression.happy,
                             size: 216,
-                            animate: !calm,
+                            motion: MascotMotion.greeting,
                           ),
                           const SizedBox(height: 24),
                           Text(
@@ -125,7 +132,8 @@ class _SplashScreenState extends State<SplashScreen>
                               vertical: 9,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.88),
+                              color: AppColors.card(calm)
+                                  .withValues(alpha: 0.92),
                               borderRadius: BorderRadius.circular(999),
                               boxShadow: [
                                 BoxShadow(

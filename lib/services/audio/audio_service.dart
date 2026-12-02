@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../models/app_settings.dart';
+import '../../utils/app_assets.dart';
 import '../../utils/constants.dart';
 import 'speech_queue.dart';
 import 'tts_service.dart';
@@ -42,6 +43,7 @@ class AudioService extends ChangeNotifier {
   bool _muted = false;
   bool _calmMode = false;
   bool _ready = false;
+  int _popCount = 0;
 
   bool get isMuted => _muted;
   bool get isCalmMode => _calmMode;
@@ -72,12 +74,29 @@ class AudioService extends ChangeNotifier {
     } catch (_) {
       // Context configuration is best-effort on unsupported platforms.
     }
+    // Warm the tiny bundled SFX cache so the first tap/star/cheer is
+    // immediate and works offline. This is best-effort and time-boxed:
+    // a cache failure must never block startup or play.
+    try {
+      await _sfxPlayer.audioCache
+          .loadAll(AppAssets.sfx)
+          .timeout(const Duration(milliseconds: 900));
+    } catch (_) {
+      // AssetSource playback will retry lazily; failures are swallowed
+      // in _playSfx so gameplay continues silently if needed.
+    }
     // Do not let a slow/hung platform TTS call delay first paint.
     // If init completes after this guard, TtsService becomes ready
     // then and later speech works normally.
-    await _tts.init().timeout(const Duration(seconds: 2), onTimeout: () {});
-    await _tts.setCalmMode(_calmMode);
-    _ready = true;
+    try {
+      await _tts.init().timeout(const Duration(seconds: 2), onTimeout: () {});
+      await _tts.setCalmMode(_calmMode);
+    } catch (_) {
+      // Speech is supportive only; a missing/broken TTS engine must
+      // not prevent bundled SFX or gameplay from working.
+    } finally {
+      _ready = true;
+    }
   }
 
   /// Keep mute / calm mode in step with the settings service.
@@ -90,6 +109,9 @@ class AudioService extends ChangeNotifier {
     if (changed) {
       if (_muted) {
         await stopAll();
+      } else {
+        // Unmuting must never replay phrases queued before mute.
+        clearPendingSpeech();
       }
       await _tts.setCalmMode(_calmMode);
       notifyListeners();
@@ -135,32 +157,72 @@ class AudioService extends ChangeNotifier {
   }
 
   /// Play a short sound effect without touching speech.
-  Future<void> _playSfx(String assetPath) async {
+  ///
+  /// Effects are intentionally child-soft and mixed under Finn's
+  /// voice. Each effect has its own volume/playback rate; Calm Mode
+  /// lowers and slightly slows all of them. Replacing the previous
+  /// effect on this dedicated player never stops TTS.
+  Future<void> _playSfx(
+    String assetPath, {
+    required double volume,
+    required double playbackRate,
+  }) async {
     if (!_ready || _muted) return;
     try {
-      // Replace only the previous effect on this dedicated player.
       await _sfxPlayer.stop();
-      await _sfxPlayer.setVolume(_calmMode ? 0.55 : 0.9);
+      await _sfxPlayer.setVolume(volume.clamp(0.0, 1.0));
+      await _sfxPlayer.setPlaybackRate(playbackRate);
       await _sfxPlayer.play(AssetSource(assetPath));
     } catch (_) {
       // Missing/corrupt asset must never crash the game.
     }
   }
 
-  /// Soft bubble pop (taps, card flips).
-  Future<void> playPop() => _playSfx(AppConstants.sfxPop);
+  /// Soft bubble pop (taps, card flips). A tiny alternating rate
+  /// variation keeps repeated taps from sounding mechanical/loud.
+  Future<void> playPop() {
+    _popCount += 1;
+    final double variation = _popCount.isEven ? 0.03 : -0.02;
+    return _playSfx(
+      AppConstants.sfxPop,
+      volume: _calmMode ? 0.28 : 0.42,
+      playbackRate: (_calmMode ? 0.94 : 1.0) + variation,
+    );
+  }
 
   /// Gentle star chime (earning a star).
-  Future<void> playStar() => _playSfx(AppConstants.sfxStar);
+  Future<void> playStar() => _playSfx(
+    AppConstants.sfxStar,
+    volume: _calmMode ? 0.38 : 0.55,
+    playbackRate: _calmMode ? 0.94 : 1.0,
+  );
 
-  /// Soft cheerful arpeggio (celebrations, sticker unlocks).
-  Future<void> playCheer() => _playSfx(AppConstants.sfxCheer);
+  /// Soft cheerful arpeggio (celebrations).
+  Future<void> playCheer() => _playSfx(
+    AppConstants.sfxCheer,
+    volume: _calmMode ? 0.42 : 0.60,
+    playbackRate: _calmMode ? 0.92 : 0.98,
+  );
+
+  /// Distinct sticker-unlock celebration.
+  ///
+  /// Uses the existing cheer asset at a slightly warmer rate/volume
+  /// than a generic celebration. Callers sequence it after the star
+  /// chime so the two rewards read as star → sticker, while speech
+  /// remains completely untouched.
+  Future<void> playStickerUnlock() => _playSfx(
+    AppConstants.sfxCheer,
+    volume: _calmMode ? 0.46 : 0.64,
+    playbackRate: _calmMode ? 0.90 : 0.94,
+  );
 
   /// Global mute toggle. Stops all audio immediately when muted.
   Future<void> setMuted(bool muted) async {
     _muted = muted;
     if (_muted) {
       await stopAll();
+    } else {
+      clearPendingSpeech();
     }
     notifyListeners();
   }

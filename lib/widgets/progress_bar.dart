@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/progress/settings_service.dart';
 
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
@@ -19,6 +22,7 @@ class StarProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool calm = context.watch<SettingsService>().calmMode;
     final double progress = nextMilestone <= 0
         ? 1.0
         : (stars / nextMilestone).clamp(0.0, 1.0);
@@ -28,10 +32,10 @@ class StarProgressBar extends StatelessWidget {
         final bool compact = constraints.maxWidth < 400;
         final String label = complete
             ? (compact ? 'All collected!' : 'All stickers collected!')
-            : 'next sticker: $nextMilestone ⭐';
+            : 'next sticker at $nextMilestone stars';
         return Row(
           children: [
-            const Icon(Icons.star_rounded, color: Color(0xFFFFB300), size: 30),
+            Icon(Icons.star_rounded, color: AppColors.star(calm), size: 30),
             const SizedBox(width: 6),
             Text('$stars', style: AppTextStyles.heading),
             SizedBox(width: compact ? 8 : 12),
@@ -41,9 +45,9 @@ class StarProgressBar extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 16,
-                  backgroundColor: Colors.white.withValues(alpha: 0.65),
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    AppColors.sunny,
+                  backgroundColor: AppColors.card(calm).withValues(alpha: 0.78),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    AppColors.star(calm),
                   ),
                 ),
               ),

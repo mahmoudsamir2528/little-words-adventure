@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/progress/settings_service.dart';
 
 import '../utils/app_colors.dart';
 
@@ -27,12 +30,12 @@ class SoftIllustration extends StatelessWidget {
   final Color backgroundColor;
   final String? semanticsLabel;
 
-  Widget _fallback() {
+  Widget _fallback(Color effectiveBackground) {
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      color: backgroundColor,
+      color: effectiveBackground,
       child: SizedBox(
         width: size * 0.82,
         height: size * 0.82,
@@ -51,9 +54,18 @@ class SoftIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    bool calm = false;
+    try {
+      calm = context.watch<SettingsService>().calmMode;
+    } on ProviderNotFoundException {
+      calm = false;
+    }
+    final Color effectiveBackground = calm && backgroundColor == AppColors.cream
+        ? AppColors.calmCream
+        : backgroundColor;
     final String? path = assetPath;
     final Widget content = path == null
-        ? _fallback()
+        ? _fallback(effectiveBackground)
         : Image.asset(
             path,
             width: size,
@@ -61,7 +73,8 @@ class SoftIllustration extends StatelessWidget {
             fit: BoxFit.cover,
             alignment: Alignment.center,
             semanticLabel: semanticsLabel,
-            errorBuilder: (context, error, stackTrace) => _fallback(),
+            errorBuilder: (context, error, stackTrace) =>
+                _fallback(effectiveBackground),
           );
 
     return Container(
@@ -69,9 +82,9 @@ class SoftIllustration extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: effectiveBackground,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: Colors.white, width: 3),
+        border: Border.all(color: AppColors.card(calm), width: 3),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.10),

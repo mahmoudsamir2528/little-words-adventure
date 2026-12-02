@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/categories_data.dart';
-import '../data/stickers_data.dart';
 import '../models/word.dart';
 import '../services/audio/audio_service.dart';
 import '../services/progress/progress_service.dart';
@@ -18,6 +17,7 @@ import '../widgets/game_bits.dart';
 import '../widgets/illustration.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/page_transitions.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/word_tile.dart';
 import '../widgets/world_decor.dart';
 
@@ -55,7 +55,7 @@ class _WordsWorldScreenState extends State<WordsWorldScreen> {
   Widget build(BuildContext context) {
     final bool calm = context.watch<SettingsService>().calmMode;
     final Color accent = AppColors.islandColor(AppConstants.gameWords, calm);
-    final Color accentDeep = Color.lerp(accent, Colors.black, 0.18) ?? accent;
+    final Color accentDeep = AppColors.deep(accent, calm);
 
     return Scaffold(
       backgroundColor: calm ? AppColors.calmCream : AppColors.cream,
@@ -103,7 +103,7 @@ class _WordsWorldScreenState extends State<WordsWorldScreen> {
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.card(calm),
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
@@ -154,7 +154,7 @@ class _WordsWorldScreenState extends State<WordsWorldScreen> {
   }
 }
 
-class _CategoryCard extends StatefulWidget {
+class _CategoryCard extends StatelessWidget {
   const _CategoryCard({
     required this.category,
     required this.calm,
@@ -166,78 +166,65 @@ class _CategoryCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_CategoryCard> createState() => _CategoryCardState();
-}
-
-class _CategoryCardState extends State<_CategoryCard> {
-  double _scale = 1.0;
-
-  @override
   Widget build(BuildContext context) {
-    final Color color = Color(widget.category.colorValue);
-    final Color deep = Color.lerp(color, Colors.black, 0.16) ?? color;
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _scale = 0.96),
-      onTapUp: (_) => setState(() => _scale = 1.0),
-      onTapCancel: () => setState(() => _scale = 1.0),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _scale,
-        duration: const Duration(milliseconds: 120),
-        child: Container(
-          height: 104,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [color, deep],
+    final Color color = AppColors.calmify(Color(category.colorValue), calm);
+    final Color deep = AppColors.deep(color, calm);
+    return PressableScale(
+      onTap: onTap,
+      semanticsLabel: category.title,
+      child: Container(
+        height: 104,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [color, deep],
+          ),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
             ),
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              _CategoryBadge(category: widget.category),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.category.title,
-                      style: AppTextStyles.heading.copyWith(
-                        color: Colors.white,
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x40000000),
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
+          ],
+        ),
+        child: Row(
+          children: [
+            _CategoryBadge(category: category),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category.title,
+                    style: AppTextStyles.heading.copyWith(
+                      color: Colors.white,
+                      shadows: const [
+                        Shadow(
+                          color: Color(0x40000000),
+                          blurRadius: 3,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${widget.category.words.length} words',
-                      style: AppTextStyles.islandSubtitle,
-                    ),
-                  ],
-                ),
+                  ),
+                  Text(
+                    '${category.words.length} words',
+                    style: AppTextStyles.islandSubtitle,
+                  ),
+                ],
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 36,
-                color: Colors.white,
-              ),
-            ],
-          ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 36,
+              color: Colors.white,
+            ),
+          ],
         ),
       ),
     );
@@ -253,6 +240,7 @@ class _CategoryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool calm = context.watch<SettingsService>().calmMode;
     if (category.imageAsset != null) {
       return SoftIllustration(
         assetPath: category.imageAsset,
@@ -267,9 +255,9 @@ class _CategoryBadge extends StatelessWidget {
       height: 76,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.cream,
+        color: AppColors.card(calm),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white, width: 3),
+        border: Border.all(color: AppColors.card(calm), width: 3),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.10),
@@ -360,8 +348,6 @@ class _WordGridScreenState extends State<_WordGridScreen> {
   AudioService? _audioService;
 
   Color get _categoryColor => Color(widget.category.colorValue);
-  Color get _categoryDeep =>
-      Color.lerp(_categoryColor, Colors.black, 0.25) ?? _categoryColor;
 
   AudioService get _audio => context.read<AudioService>();
   ProgressService get _progress => context.read<ProgressService>();
@@ -413,6 +399,11 @@ class _WordGridScreenState extends State<_WordGridScreen> {
     if (!mounted) return;
     _newStickers.addAll(unlocked);
     final bool calm = context.read<SettingsService>().calmMode;
+    if (unlocked.isNotEmpty) {
+      Future<void>.delayed(gentleDuration(620, calm), () {
+        if (mounted) _audio.playStickerUnlock();
+      });
+    }
     setState(() {
       _celebrating = true;
       _praise = 'You found them all!';
@@ -500,7 +491,12 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         AppConstants.gameWords,
       );
       if (!mounted) return;
-      _newStickers.addAll(unlocked);
+      if (unlocked.isNotEmpty) {
+        setState(() => _newStickers.addAll(unlocked));
+        Future<void>.delayed(gentleDuration(620, calm), () {
+          if (mounted) _audio.playStickerUnlock();
+        });
+      }
       Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speakPraise(_praise);
       });
@@ -525,12 +521,10 @@ class _WordGridScreenState extends State<_WordGridScreen> {
   }
 
   void _showEndDialog() {
-    final String stickerLine = _newStickers.isEmpty
-        ? ''
-        : '\nNew sticker: ${_newStickers.map((id) => allStickers.firstWhere((s) => s.id == id).name).join(', ')}!';
+    final bool calm = context.read<SettingsService>().calmMode;
     showGentleDialog<void>(
       context: context,
-      calm: context.read<SettingsService>().calmMode,
+      calm: calm,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -541,6 +535,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
               expression: MascotExpression.cheer,
               size: 120,
               animate: false,
+              motion: MascotMotion.celebrate,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -550,38 +545,52 @@ class _WordGridScreenState extends State<_WordGridScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'You found $_roundStars out of $_totalRounds words!$stickerLine',
+              'You found $_roundStars out of $_totalRounds words!',
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
+            if (_newStickers.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
+            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _toggleFinding();
-            },
-            child: const Text('Explore', style: AppTextStyles.body),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: _categoryDeep,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          PressableScale(
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _toggleFinding();
+              },
+              child: const Text('Explore', style: AppTextStyles.body),
             ),
-            onPressed: () {
-              Navigator.of(context).pop();
-              _roundStars = 0;
-              _round = 0;
-              _newStickers.clear();
-              _startFindRound();
-            },
-            child: const Text('Play again', style: AppTextStyles.button),
+          ),
+          PressableScale(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.deep(
+                  AppColors.calmify(_categoryColor, calm),
+                  calm,
+                ),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                _roundStars = 0;
+                _round = 0;
+                _newStickers.clear();
+                _startFindRound();
+              },
+              child: const Text('Play again', style: AppTextStyles.button),
+            ),
           ),
         ],
       ),
@@ -608,9 +617,10 @@ class _WordGridScreenState extends State<_WordGridScreen> {
             ],
           ),
         ),
-        backgroundColor: calm
-            ? Color.lerp(_categoryColor, Colors.black, 0.10)
-            : _categoryDeep,
+        backgroundColor: AppColors.deep(
+          AppColors.calmify(_categoryColor, calm),
+          calm,
+        ),
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
@@ -619,7 +629,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         children: [
           Column(
             children: [
-              _buildFinnRow(),
+              _buildFinnRow(calm),
               const SizedBox(height: 10),
               if (_finding) ...[
                 Padding(
@@ -627,14 +637,27 @@ class _WordGridScreenState extends State<_WordGridScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'Round $_round of $_totalRounds  •  ⭐ $_roundStars',
-                          style: AppTextStyles.body,
+                        child: Row(
+                          children: [
+                            Text(
+                              'Round $_round of $_totalRounds  •  ',
+                              style: AppTextStyles.body,
+                            ),
+                            Icon(
+                              Icons.star_rounded,
+                              size: 22,
+                              color: AppColors.star(calm),
+                            ),
+                            Text(' $_roundStars', style: AppTextStyles.body),
+                          ],
                         ),
                       ),
                       RoundIconButton(
                         icon: Icons.volume_up_rounded,
-                        color: _categoryDeep,
+                        color: AppColors.deep(
+                          AppColors.calmify(_categoryColor, calm),
+                          calm,
+                        ),
                         onPressed: _replayPrompt,
                       ),
                     ],
@@ -655,19 +678,27 @@ class _WordGridScreenState extends State<_WordGridScreen> {
                   icon: _finding
                       ? Icons.grid_view_rounded
                       : Icons.volume_up_rounded,
-                  color: _categoryDeep,
+                  color: AppColors.deep(
+                    AppColors.calmify(_categoryColor, calm),
+                    calm,
+                  ),
                   onPressed: _toggleFinding,
                 ),
               ),
             ],
           ),
-          if (_celebrating) CelebrationOverlay(praise: _praise, calm: calm),
+          if (_celebrating)
+            CelebrationOverlay(
+              praise: _praise,
+              calm: calm,
+              stickerIds: _newStickers,
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildFinnRow() {
+  Widget _buildFinnRow(bool calm) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Row(
@@ -678,7 +709,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card(calm),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
@@ -711,7 +742,10 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         return WordTile(
           word: word,
           categoryId: widget.category.id,
-          color: _categoryColor,
+          color: AppColors.calmify(
+            _categoryColor,
+            context.watch<SettingsService>().calmMode,
+          ),
           visited: _visited.contains(word.id),
           onTap: () => _onWordTap(word),
         );
@@ -735,7 +769,10 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         return WordTile(
           word: word,
           categoryId: widget.category.id,
-          color: _categoryColor,
+          color: AppColors.calmify(
+            _categoryColor,
+            context.watch<SettingsService>().calmMode,
+          ),
           wiggleKey: isTarget ? _hintCount : 0,
           onTap: () => _onOptionTap(word),
         );

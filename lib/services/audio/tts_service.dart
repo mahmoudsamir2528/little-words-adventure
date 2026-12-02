@@ -7,7 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// - Language: en-US
 /// - Slow, calm pace (rate ~0.45) so a 4-year-old can follow.
 /// - Slightly higher pitch (1.2) for a warm, friendly voice.
-/// - Calm mode: even slower and a touch softer.
+/// - Calm mode: slower (0.36), lower pitch (1.08), and softer.
 ///
 /// [speakAndWait] is designed to be called only by `SpeechQueue`, one
 /// utterance at a time. It never stops an utterance to make room for
@@ -47,9 +47,9 @@ class TtsService {
 
   Future<void> _applyVoiceSettings() async {
     try {
-      await _tts.setSpeechRate(_calmMode ? 0.38 : 0.45);
-      await _tts.setPitch(_calmMode ? 1.1 : 1.2);
-      await _tts.setVolume(1.0);
+      await _tts.setSpeechRate(_calmMode ? 0.36 : 0.45);
+      await _tts.setPitch(_calmMode ? 1.08 : 1.2);
+      await _tts.setVolume(_calmMode ? 0.92 : 1.0);
     } catch (_) {
       // Ignore — engine may be unavailable.
     }

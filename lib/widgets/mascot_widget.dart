@@ -1,38 +1,66 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/progress/settings_service.dart';
+import '../utils/app_colors.dart';
 import '../utils/constants.dart';
 
 /// Finn's expression states.
 enum MascotExpression { happy, cheer, curious, encourage }
 
+/// One-shot Finn motions layered over the idle breathing/bobbing.
+enum MascotMotion {
+  /// No one-shot motion; only the gentle idle life.
+  idle,
+
+  /// A greeting wave. Uses the existing waving-paw artwork briefly,
+  /// with a small tilt/bob, then returns to [MascotWidget.expression].
+  greeting,
+
+  /// A happy bounce for celebrations/right answers.
+  celebrate,
+}
+
 /// Finn the Fox — the app's companion mascot.
 ///
-/// Shows one of four expression images inside a soft circular frame,
-/// with code-driven life:
-/// - **Idle bounce** — a gentle up-and-down float so Finn always feels alive.
-/// - **Wiggle** — a quick side-to-side wiggle when tapped (or on demand).
-/// - **Blink** — every few seconds two small fur-coloured ovals briefly
-///   cover the eyes (positions tuned to the generated art: eyes sit at
-///   roughly 36%/64% width and 37% height of the square image).
+/// The four expression images have solid sky-blue backgrounds (no
+/// transparency), so Finn is always shown in a soft circular frame.
+/// Motion is code-driven and deliberately restrained:
 ///
-/// The images have a solid sky-blue background (no transparency), so
-/// they are always shown inside a circular/rounded frame.
+/// - idle breathing/bobbing (almost still in Calm Mode);
+/// - a greeting wave using the existing waving-paw image;
+/// - a one-shot happy bounce when Finn becomes cheerful;
+/// - a gentle tilt for curious/encouraging expressions and taps.
+///
+/// There is intentionally no fake blink overlay: the eye positions
+/// differ between expression images, so painted eyelids would look
+/// misaligned/creepy rather than alive.
 class MascotWidget extends StatefulWidget {
   const MascotWidget({
     super.key,
     this.expression = MascotExpression.happy,
     this.size = 180,
     this.animate = true,
+    this.motion = MascotMotion.idle,
+    this.motionNonce = 0,
     this.onTap,
   });
 
   final MascotExpression expression;
   final double size;
+
+  /// Whether the idle breathing/bobbing loop runs. One-shot greeting
+  /// and celebration motions can still play when this is false (for
+  /// example in an end-of-round dialog).
   final bool animate;
+
+  final MascotMotion motion;
+
+  /// Change this value to replay [motion] without changing expression.
+  final int motionNonce;
+
   final VoidCallback? onTap;
 
   @override
@@ -40,13 +68,12 @@ class MascotWidget extends StatefulWidget {
 }
 
 class _MascotWidgetState extends State<MascotWidget>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _bounceController;
-  late final Animation<double> _bounce;
-  Timer? _blinkTimer;
-  Timer? _blinkOffTimer;
-  bool _blinking = false;
-  double _wiggleAngle = 0.0;
+    with TickerProviderStateMixin {
+  late final AnimationController _idleController;
+  late final AnimationController _actionController;
+  MascotMotion _activeMotion = MascotMotion.idle;
+  bool _calm = false;
+  bool _dependenciesReady = false;
 
   static const Map<MascotExpression, String> _assets = {
     MascotExpression.happy: AppConstants.mascotHappy,
@@ -58,96 +85,149 @@ class _MascotWidgetState extends State<MascotWidget>
   @override
   void initState() {
     super.initState();
-    _bounceController = AnimationController(
+    _idleController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
-    _bounce = Tween<double>(begin: 0.0, end: -8.0).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.easeInOut),
+      duration: const Duration(milliseconds: 2400),
     );
-    if (widget.animate) {
-      _scheduleBlink();
+    _actionController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 760),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _activeMotion = MascotMotion.idle);
+          }
+        });
+    if (widget.motion != MascotMotion.idle) {
+      _activeMotion = widget.motion;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _playAction(widget.motion);
+      });
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Calm mode: Finn floats much more slowly (the bounce controller
-    // runs ~1.75x slower). The amplitude is softened in build().
-    final bool calm = context.read<SettingsService>().calmMode;
-    _bounceController.duration = Duration(milliseconds: calm ? 2800 : 1600);
-  }
-
-  void _scheduleBlink() {
-    _blinkTimer = Timer(const Duration(milliseconds: 3400), () {
-      if (!mounted) return;
-      setState(() => _blinking = true);
-      _blinkOffTimer = Timer(const Duration(milliseconds: 150), () {
-        if (!mounted) return;
-        setState(() => _blinking = false);
-        _scheduleBlink();
-      });
-    });
-  }
-
-  void _wiggle() {
-    setState(() => _wiggleAngle = 0.10);
-    Future<void>.delayed(const Duration(milliseconds: 90), () {
-      if (mounted) setState(() => _wiggleAngle = -0.10);
-    });
-    Future<void>.delayed(const Duration(milliseconds: 180), () {
-      if (mounted) setState(() => _wiggleAngle = 0.0);
-    });
+    final bool calm = context.watch<SettingsService>().calmMode;
+    final bool changed = !_dependenciesReady || calm != _calm;
+    _dependenciesReady = true;
+    _calm = calm;
+    if (changed) _syncIdleMotion();
   }
 
   @override
+  void didUpdateWidget(covariant MascotWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animate != oldWidget.animate) {
+      _syncIdleMotion();
+    }
+
+    final bool motionRequested =
+        widget.motion != MascotMotion.idle &&
+        (widget.motion != oldWidget.motion ||
+            widget.motionNonce != oldWidget.motionNonce);
+    if (motionRequested) {
+      _playAction(widget.motion);
+      return;
+    }
+
+    if (widget.expression != oldWidget.expression) {
+      if (widget.expression == MascotExpression.cheer) {
+        _playAction(MascotMotion.celebrate);
+      } else if (widget.expression == MascotExpression.encourage ||
+          widget.expression == MascotExpression.curious) {
+        // Reuse the greeting tilt at a smaller amplitude as a gentle
+        // nod/tilt; the expression image itself does not switch.
+        _playAction(MascotMotion.greeting, useGreetingArt: false);
+      }
+    }
+  }
+
+  void _syncIdleMotion() {
+    _idleController.duration = Duration(milliseconds: _calm ? 4400 : 2400);
+    if (!widget.animate) {
+      _idleController.stop();
+      _idleController.value = 0;
+      return;
+    }
+    if (!_idleController.isAnimating) {
+      _idleController.repeat(reverse: true);
+    }
+  }
+
+  void _playAction(MascotMotion motion, {bool useGreetingArt = true}) {
+    if (motion == MascotMotion.idle) return;
+    setState(() {
+      _activeMotion = motion;
+      _useGreetingArt = useGreetingArt;
+    });
+    _actionController.duration = Duration(
+      milliseconds: switch (motion) {
+        MascotMotion.greeting => _calm ? 720 : 920,
+        MascotMotion.celebrate => _calm ? 620 : 760,
+        MascotMotion.idle => 1,
+      },
+    );
+    _actionController.forward(from: 0);
+  }
+
+  bool _useGreetingArt = true;
+
+  @override
   void dispose() {
-    _blinkTimer?.cancel();
-    _blinkOffTimer?.cancel();
-    _bounceController.dispose();
+    _idleController.dispose();
+    _actionController.dispose();
     super.dispose();
+  }
+
+  String get _assetPath {
+    if (_activeMotion == MascotMotion.greeting && _useGreetingArt) {
+      // finn_encourage is the waving-paw pose.
+      return AppConstants.mascotEncourage;
+    }
+    return _assets[widget.expression]!;
   }
 
   @override
   Widget build(BuildContext context) {
-    // In calm mode Finn's float is smaller as well as slower.
     final bool calm = context.watch<SettingsService>().calmMode;
-    final double bounceScale = calm ? 0.4 : 1.0;
+    final bool reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
     final Widget fox = ClipOval(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            _assets[widget.expression]!,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: const Color(0xFFBFE6F5),
-              alignment: Alignment.center,
-              child: Text('🦊', style: TextStyle(fontSize: widget.size * 0.55)),
+      child: AnimatedSwitcher(
+        duration: Duration(milliseconds: calm ? 260 : 180),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.985, end: 1.0).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: Image.asset(
+          _assetPath,
+          key: ValueKey<String>(_assetPath),
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+          errorBuilder: (context, error, stackTrace) => Container(
+            width: widget.size,
+            height: widget.size,
+            color: const Color(0xFFBFE6F5),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.pets_rounded,
+              size: widget.size * 0.42,
+              color: const Color(0xFF9A3412),
             ),
           ),
-          // Blink overlay: fur-coloured ovals over the eyes.
-          AnimatedOpacity(
-            opacity: _blinking ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 80),
-            child: Stack(
-              children: [
-                Positioned(
-                  left: widget.size * 0.30,
-                  top: widget.size * 0.335,
-                  child: _blinkOval(),
-                ),
-                Positioned(
-                  left: widget.size * 0.60,
-                  top: widget.size * 0.335,
-                  child: _blinkOval(),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
 
@@ -156,11 +236,11 @@ class _MascotWidgetState extends State<MascotWidget>
       height: widget.size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white,
-        border: Border.all(color: Colors.white, width: 6),
+        color: AppColors.card(calm),
+        border: Border.all(color: AppColors.card(calm), width: 6),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
+            color: Colors.black.withValues(alpha: calm ? 0.08 : 0.12),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -169,33 +249,65 @@ class _MascotWidgetState extends State<MascotWidget>
       child: fox,
     );
 
-    final Widget animated = widget.animate
-        ? AnimatedBuilder(
-            animation: _bounce,
-            builder: (context, child) => Transform.translate(
-              offset: Offset(0, _bounce.value * bounceScale),
-              child: Transform.rotate(angle: _wiggleAngle, child: child),
+    final Widget animated = AnimatedBuilder(
+      animation: Listenable.merge(<Listenable>[
+        _idleController,
+        _actionController,
+      ]),
+      builder: (context, child) {
+        if (reduceMotion) return child!;
+
+        // Idle breathing/bobbing. Calm Mode is almost still: less
+        // than a pixel of travel and a barely perceptible breath.
+        final double idle = Curves.easeInOut.transform(_idleController.value);
+        double dy = widget.animate ? -idle * (calm ? 0.8 : 3.4) : 0;
+        double scale = widget.animate
+            ? 1.0 + (idle * (calm ? 0.002 : 0.011))
+            : 1.0;
+        double angle = 0;
+
+        final double action = _actionController.value;
+        if (_activeMotion == MascotMotion.greeting && action > 0) {
+          final double wave =
+              math.sin(action * math.pi * 3) * math.sin(action * math.pi);
+          angle += wave * (calm ? 0.018 : 0.045);
+          dy -= math.sin(action * math.pi) * (calm ? 1.2 : 3.5);
+          scale += math.sin(action * math.pi) * (calm ? 0.004 : 0.012);
+        } else if (_activeMotion == MascotMotion.celebrate && action > 0) {
+          // One soft hop with a tiny squash/settle, never a spin or
+          // elastic overshoot in Calm Mode.
+          final double hop = math.sin(action * math.pi);
+          dy -= hop * (calm ? 3.0 : 9.0);
+          scale += hop * (calm ? 0.008 : 0.028);
+          angle += math.sin(action * math.pi * 2) * (calm ? 0.008 : 0.022);
+        }
+
+        return Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.rotate(
+            angle: angle,
+            child: Transform.scale(
+              scale: scale,
+              alignment: Alignment.bottomCenter,
+              child: child,
             ),
-            child: framed,
-          )
-        : framed;
-
-    return GestureDetector(
-      onTap: () {
-        _wiggle();
-        widget.onTap?.call();
+          ),
+        );
       },
-      child: animated,
+      child: framed,
     );
-  }
 
-  Widget _blinkOval() {
-    return Container(
-      width: widget.size * 0.10,
-      height: widget.size * 0.035,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF2A65A),
-        borderRadius: BorderRadius.circular(widget.size * 0.02),
+    return Semantics(
+      image: true,
+      button: widget.onTap != null,
+      label: 'Finn the Fox',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _playAction(MascotMotion.greeting, useGreetingArt: false);
+          widget.onTap?.call();
+        },
+        child: animated,
       ),
     );
   }

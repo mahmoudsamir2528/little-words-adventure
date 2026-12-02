@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/color_shapes_data.dart';
-import '../data/stickers_data.dart';
 import '../services/audio/audio_service.dart';
 import '../services/progress/progress_service.dart';
 import '../services/progress/settings_service.dart';
@@ -16,6 +15,7 @@ import '../widgets/big_button.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/page_transitions.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/world_decor.dart';
 
 /// Color Cove — Discovery & Color/Shape Play (Step 2c).
@@ -149,6 +149,11 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
     if (!mounted) return;
     _newStickers.addAll(unlocked);
     final bool calm = context.read<SettingsService>().calmMode;
+    if (unlocked.isNotEmpty) {
+      Future<void>.delayed(gentleDuration(620, calm), () {
+        if (mounted) _audio.playStickerUnlock();
+      });
+    }
     setState(() {
       _celebrating = true;
       _praise = 'You found all the $section!';
@@ -243,7 +248,12 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
         AppConstants.gameDiscovery,
       );
       if (!mounted) return;
-      _newStickers.addAll(unlocked);
+      if (unlocked.isNotEmpty) {
+        setState(() => _newStickers.addAll(unlocked));
+        Future<void>.delayed(gentleDuration(620, calm), () {
+          if (mounted) _audio.playStickerUnlock();
+        });
+      }
       Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speakPraise(_praise);
       });
@@ -268,12 +278,14 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
   }
 
   void _showEndDialog() {
-    final String stickerLine = _newStickers.isEmpty
-        ? ''
-        : '\nNew sticker: ${_newStickers.map((id) => allStickers.firstWhere((s) => s.id == id).name).join(', ')}!';
+    final bool calm = context.read<SettingsService>().calmMode;
+    final Color accent = AppColors.islandColor(
+      AppConstants.gameDiscovery,
+      calm,
+    );
     showGentleDialog<void>(
       context: context,
-      calm: context.read<SettingsService>().calmMode,
+      calm: calm,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -284,6 +296,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
               expression: MascotExpression.cheer,
               size: 120,
               animate: false,
+              motion: MascotMotion.celebrate,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -293,38 +306,49 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'You found $_roundStars out of $_totalRounds! $stickerLine',
+              'You found $_roundStars out of $_totalRounds!',
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
+            if (_newStickers.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
+            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _toggleFinding();
-            },
-            child: const Text('Explore', style: AppTextStyles.body),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.cove,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          PressableScale(
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _toggleFinding();
+              },
+              child: const Text('Explore', style: AppTextStyles.body),
             ),
-            onPressed: () {
-              Navigator.of(context).pop();
-              _roundStars = 0;
-              _round = 0;
-              _newStickers.clear();
-              _startFindRound();
-            },
-            child: const Text('Play again', style: AppTextStyles.button),
+          ),
+          PressableScale(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.deep(accent, calm),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                _roundStars = 0;
+                _round = 0;
+                _newStickers.clear();
+                _startFindRound();
+              },
+              child: const Text('Play again', style: AppTextStyles.button),
+            ),
           ),
         ],
       ),
@@ -338,7 +362,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
       AppConstants.gameDiscovery,
       calm,
     );
-    final Color accentDeep = Color.lerp(accent, Colors.black, 0.18) ?? accent;
+    final Color accentDeep = AppColors.deep(accent, calm);
 
     return Scaffold(
       backgroundColor: calm ? AppColors.calmCream : AppColors.cream,
@@ -387,7 +411,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
                   baseColor: accent,
                 ),
               ),
-              _buildFinnRow(),
+              _buildFinnRow(calm),
               const SizedBox(height: 10),
               if (_finding) ...[
                 Padding(
@@ -395,14 +419,24 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'Round $_round of $_totalRounds  •  ⭐ $_roundStars',
-                          style: AppTextStyles.body,
+                        child: Row(
+                          children: [
+                            Text(
+                              'Round $_round of $_totalRounds  •  ',
+                              style: AppTextStyles.body,
+                            ),
+                            Icon(
+                              Icons.star_rounded,
+                              size: 22,
+                              color: AppColors.star(calm),
+                            ),
+                            Text(' $_roundStars', style: AppTextStyles.body),
+                          ],
                         ),
                       ),
                       RoundIconButton(
                         icon: Icons.volume_up_rounded,
-                        color: accent,
+                        color: accentDeep,
                         onPressed: _replayPrompt,
                       ),
                     ],
@@ -427,13 +461,18 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
               ),
             ],
           ),
-          if (_celebrating) CelebrationOverlay(praise: _praise, calm: calm),
+          if (_celebrating)
+            CelebrationOverlay(
+              praise: _praise,
+              calm: calm,
+              stickerIds: _newStickers,
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildFinnRow() {
+  Widget _buildFinnRow(bool calm) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Row(
@@ -444,7 +483,7 @@ class _ColorCoveScreenState extends State<ColorCoveScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card(calm),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
@@ -590,10 +629,10 @@ class _CoveItem {
 
 /// One big tappable cove tile (colour blob or shape).
 ///
-/// Tapping pops the tile with a springy elastic bounce. [wiggleKey] >
+/// Tapping uses the shared tactile spring. [wiggleKey] >
 /// 0 makes the tile do a gentle hint wiggle (right answer after a
 /// miss). Visited tiles in explore mode show a small gold star.
-class _CoveTile extends StatefulWidget {
+class _CoveTile extends StatelessWidget {
   const _CoveTile({
     required this.item,
     required this.onTap,
@@ -608,30 +647,18 @@ class _CoveTile extends StatefulWidget {
   final bool big;
   final int wiggleKey;
 
-  @override
-  State<_CoveTile> createState() => _CoveTileState();
-}
-
-class _CoveTileState extends State<_CoveTile> {
-  double _scale = 1.0;
-  int _popCount = 0;
-
-  Widget _illustration() {
-    final double size = widget.big ? 76 : 56;
-    if (widget.item.shapeKind != null) {
-      return _ShapeIcon(
-        kind: widget.item.shapeKind!,
-        color: widget.item.color,
-        size: size,
-      );
+  Widget _illustration(bool calm) {
+    final double size = big ? 76 : 56;
+    if (item.shapeKind != null) {
+      return _ShapeIcon(kind: item.shapeKind!, color: item.color, size: size);
     }
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: widget.item.color,
+        color: item.color,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 4),
+        border: Border.all(color: AppColors.card(calm), width: 4),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.14),
@@ -673,15 +700,13 @@ class _CoveTileState extends State<_CoveTile> {
 
   @override
   Widget build(BuildContext context) {
-    // In calm mode the pop is slower and softer (ease-out instead of
-    // an elastic bounce).
     final bool calm = context.watch<SettingsService>().calmMode;
     final Widget card = Container(
       width: double.infinity,
       height: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card(calm),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
@@ -696,8 +721,8 @@ class _CoveTileState extends State<_CoveTile> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: widget.big ? 76 : 56,
-            child: Center(child: _illustration()),
+            height: big ? 76 : 56,
+            child: Center(child: _illustration(calm)),
           ),
           const SizedBox(height: 6),
           SizedBox(
@@ -707,7 +732,7 @@ class _CoveTileState extends State<_CoveTile> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.center,
                 child: Text(
-                  widget.item.name,
+                  item.name,
                   style: AppTextStyles.body.copyWith(height: 1.0),
                   textAlign: TextAlign.center,
                   maxLines: 1,
@@ -719,11 +744,11 @@ class _CoveTileState extends State<_CoveTile> {
           SizedBox(
             height: 22,
             child: Center(
-              child: widget.visited
-                  ? const Icon(
+              child: visited
+                  ? Icon(
                       Icons.star_rounded,
                       size: 18,
-                      color: Color(0xFFFFC93D),
+                      color: AppColors.star(calm),
                     )
                   : const SizedBox(width: 18, height: 18),
             ),
@@ -732,45 +757,26 @@ class _CoveTileState extends State<_CoveTile> {
       ),
     );
 
-    final Widget popped = TweenAnimationBuilder<double>(
-      key: ValueKey<int>(_popCount),
-      tween: Tween<double>(begin: 0.75, end: 1.0),
-      duration: calm
-          ? const Duration(milliseconds: 800)
-          : const Duration(milliseconds: 500),
-      curve: calm ? Curves.easeOut : Curves.elasticOut,
-      builder: (context, value, child) =>
-          Transform.scale(scale: value, child: child),
-      child: card,
-    );
-
-    final Widget wiggled = widget.wiggleKey > 0
+    final Widget wiggled = wiggleKey > 0
         ? TweenAnimationBuilder<double>(
-            key: ValueKey<int>(widget.wiggleKey),
+            key: ValueKey<int>(wiggleKey),
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 600),
+            duration: Duration(milliseconds: calm ? 760 : 600),
             builder: (context, value, child) {
               final double angle =
-                  math.sin(value * math.pi * 2) * 0.09 * (1 - value);
+                  math.sin(value * math.pi * 2) *
+                  (calm ? 0.035 : 0.09) *
+                  (1 - value);
               return Transform.rotate(angle: angle, child: child);
             },
-            child: popped,
+            child: card,
           )
-        : popped;
+        : card;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _scale = 0.92),
-      onTapUp: (_) => setState(() => _scale = 1.0),
-      onTapCancel: () => setState(() => _scale = 1.0),
-      onTap: () {
-        setState(() => _popCount += 1);
-        widget.onTap();
-      },
-      child: AnimatedScale(
-        scale: _scale,
-        duration: const Duration(milliseconds: 120),
-        child: wiggled,
-      ),
+    return PressableScale(
+      onTap: onTap,
+      semanticsLabel: item.name,
+      child: wiggled,
     );
   }
 }

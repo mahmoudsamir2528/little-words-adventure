@@ -10,6 +10,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../widgets/illustration.dart';
 import '../widgets/mascot_widget.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/progress_bar.dart';
 
 /// My Sticker Book — the child's reward board (Step 2d polish).
@@ -75,7 +76,7 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
               if (newStickerId != null && !allUnlocked)
                 _NewStickerBanner(stickerId: newStickerId, calm: calm)
               else if (allUnlocked)
-                const _AllCollectedBanner(),
+                _AllCollectedBanner(calm: calm),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -142,8 +143,12 @@ class _NewStickerBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(calm),
           borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: AppColors.star(calm).withValues(alpha: 0.75),
+            width: 2,
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.08),
@@ -157,7 +162,15 @@ class _NewStickerBanner extends StatelessWidget {
             MascotWidget(
               expression: MascotExpression.cheer,
               size: 56,
-              animate: !calm,
+              motion: MascotMotion.celebrate,
+            ),
+            const SizedBox(width: 12),
+            SoftIllustration(
+              assetPath: sticker.imageAsset,
+              fallbackEmoji: sticker.emoji,
+              size: 54,
+              borderRadius: 16,
+              semanticsLabel: sticker.name,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -175,7 +188,9 @@ class _NewStickerBanner extends StatelessWidget {
 
 /// Shown when every sticker is earned.
 class _AllCollectedBanner extends StatelessWidget {
-  const _AllCollectedBanner();
+  const _AllCollectedBanner({required this.calm});
+
+  final bool calm;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +199,7 @@ class _AllCollectedBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(calm),
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -196,7 +211,11 @@ class _AllCollectedBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const MascotWidget(expression: MascotExpression.cheer, size: 56),
+            MascotWidget(
+              expression: MascotExpression.cheer,
+              size: 56,
+              motion: MascotMotion.celebrate,
+            ),
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
@@ -215,7 +234,7 @@ class _AllCollectedBanner extends StatelessWidget {
 /// greyed out with a lock and the stars still needed. The newest
 /// sticker wears a gold "NEW!" badge. Tapping pops the tile and,
 /// when unlocked, says the sticker's name out loud.
-class _StickerTile extends StatefulWidget {
+class _StickerTile extends StatelessWidget {
   const _StickerTile({
     required this.sticker,
     required this.unlocked,
@@ -229,13 +248,6 @@ class _StickerTile extends StatefulWidget {
   final bool calm;
 
   @override
-  State<_StickerTile> createState() => _StickerTileState();
-}
-
-class _StickerTileState extends State<_StickerTile> {
-  double _scale = 1.0;
-
-  @override
   Widget build(BuildContext context) {
     final AudioService audio = context.read<AudioService>();
     final Widget tile = Container(
@@ -243,10 +255,10 @@ class _StickerTileState extends State<_StickerTile> {
       height: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: widget.unlocked ? Colors.white : Colors.grey.shade200,
+        color: unlocked ? AppColors.card(calm) : AppColors.softSurface(calm),
         borderRadius: BorderRadius.circular(28),
-        border: widget.isNew
-            ? Border.all(color: const Color(0xFFFFB300), width: 3)
+        border: isNew
+            ? Border.all(color: AppColors.star(calm), width: 3)
             : null,
         boxShadow: [
           BoxShadow(
@@ -266,22 +278,25 @@ class _StickerTileState extends State<_StickerTile> {
               SizedBox(
                 height: 86,
                 child: Center(
-                  child: widget.unlocked
+                  child: unlocked
                       ? SoftIllustration(
-                          assetPath: widget.sticker.imageAsset,
-                          fallbackEmoji: widget.sticker.emoji,
+                          assetPath: sticker.imageAsset,
+                          fallbackEmoji: sticker.emoji,
                           size: 86,
                           borderRadius: 26,
-                          semanticsLabel: widget.sticker.name,
+                          semanticsLabel: sticker.name,
                         )
                       : Container(
                           width: 86,
                           height: 86,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.72),
+                            color: AppColors.card(calm).withValues(alpha: 0.82),
                             borderRadius: BorderRadius.circular(26),
-                            border: Border.all(color: Colors.white, width: 3),
+                            border: Border.all(
+                              color: AppColors.card(calm),
+                              width: 3,
+                            ),
                           ),
                           child: const Icon(
                             Icons.lock_rounded,
@@ -299,7 +314,7 @@ class _StickerTileState extends State<_StickerTile> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.center,
                     child: Text(
-                      widget.unlocked ? widget.sticker.name : '???',
+                      unlocked ? sticker.name : '???',
                       style: AppTextStyles.body.copyWith(height: 1.0),
                       textAlign: TextAlign.center,
                       maxLines: 1,
@@ -312,9 +327,9 @@ class _StickerTileState extends State<_StickerTile> {
                 height: 36,
                 child: Center(
                   child: Text(
-                    widget.unlocked
-                        ? widget.sticker.description
-                        : '${widget.sticker.starsRequired} stars to unlock',
+                    unlocked
+                        ? sticker.description
+                        : '${sticker.starsRequired} stars to unlock',
                     style: AppTextStyles.caption.copyWith(height: 1.15),
                     textAlign: TextAlign.center,
                     maxLines: 2,
@@ -324,7 +339,7 @@ class _StickerTileState extends State<_StickerTile> {
               ),
             ],
           ),
-          if (widget.isNew)
+          if (isNew)
             Positioned(
               top: 10,
               right: 10,
@@ -334,7 +349,7 @@ class _StickerTileState extends State<_StickerTile> {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFB300),
+                  color: AppColors.star(calm),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
@@ -342,7 +357,7 @@ class _StickerTileState extends State<_StickerTile> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    color: AppColors.ink,
                   ),
                 ),
               ),
@@ -351,23 +366,20 @@ class _StickerTileState extends State<_StickerTile> {
       ),
     );
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _scale = 0.94),
-      onTapUp: (_) => setState(() => _scale = 1.0),
-      onTapCancel: () => setState(() => _scale = 1.0),
+    return PressableScale(
+      semanticsLabel: unlocked
+          ? '${sticker.name} sticker'
+          : 'Locked sticker. ${sticker.starsRequired} stars to unlock.',
       onTap: () {
-        if (widget.unlocked) {
+        if (unlocked) {
           audio.playStar();
-          audio.speak(widget.sticker.name);
+          audio.speak('${sticker.name}!');
         } else {
           audio.playPop();
+          audio.speak('Keep playing to unlock a sticker!');
         }
       },
-      child: AnimatedScale(
-        scale: _scale,
-        duration: Duration(milliseconds: widget.calm ? 220 : 120),
-        child: tile,
-      ),
+      child: tile,
     );
   }
 }

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/categories_data.dart';
-import '../data/stickers_data.dart';
 import '../models/word.dart';
 import '../services/audio/audio_service.dart';
 import '../services/progress/progress_service.dart';
@@ -16,6 +15,7 @@ import '../utils/constants.dart';
 import '../widgets/game_bits.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/page_transitions.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/word_tile.dart';
 import '../widgets/world_decor.dart';
 
@@ -166,7 +166,12 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
         AppConstants.gameListen,
       );
       if (!mounted) return;
-      _newStickers.addAll(unlocked);
+      if (unlocked.isNotEmpty) {
+        setState(() => _newStickers.addAll(unlocked));
+        Future<void>.delayed(gentleDuration(620, calm), () {
+          if (mounted) _audio.playStickerUnlock();
+        });
+      }
       Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speakPraise(_praise);
       });
@@ -202,12 +207,11 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
   }
 
   void _showEndDialog() {
-    final String stickerLine = _newStickers.isEmpty
-        ? ''
-        : '\nNew sticker: ${_newStickers.map((id) => allStickers.firstWhere((s) => s.id == id).name).join(', ')}!';
+    final bool calm = context.read<SettingsService>().calmMode;
+    final Color accent = AppColors.islandColor(AppConstants.gameListen, calm);
     showGentleDialog<void>(
       context: context,
-      calm: context.read<SettingsService>().calmMode,
+      calm: calm,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -218,6 +222,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
               expression: MascotExpression.cheer,
               size: 120,
               animate: false,
+              motion: MascotMotion.celebrate,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -227,35 +232,46 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'You found $_roundStars out of $_totalRounds words!$stickerLine',
+              'You found $_roundStars out of $_totalRounds words!',
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
+            if (_newStickers.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
+            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('Done', style: AppTextStyles.body),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.lake,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          PressableScale(
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: const Text('Done', style: AppTextStyles.body),
             ),
-            onPressed: () {
-              Navigator.of(context).pop();
-              _playAgain();
-            },
-            child: const Text('Play again', style: AppTextStyles.button),
+          ),
+          PressableScale(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.deep(accent, calm),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                _playAgain();
+              },
+              child: const Text('Play again', style: AppTextStyles.button),
+            ),
           ),
         ],
       ),
@@ -266,7 +282,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
   Widget build(BuildContext context) {
     final bool calm = context.watch<SettingsService>().calmMode;
     final Color accent = AppColors.islandColor(AppConstants.gameListen, calm);
-    final Color accentDeep = Color.lerp(accent, Colors.black, 0.18) ?? accent;
+    final Color accentDeep = AppColors.deep(accent, calm);
 
     return Scaffold(
       backgroundColor: calm ? AppColors.calmCream : AppColors.cream,
@@ -318,21 +334,31 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
                       baseColor: accent,
                     ),
                   ),
-                  _buildFinnRow(),
+                  _buildFinnRow(calm),
                   const SizedBox(height: 10),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            'Round $_round of $_totalRounds  •  ⭐ $_roundStars',
-                            style: AppTextStyles.body,
+                          child: Row(
+                            children: [
+                              Text(
+                                'Round $_round of $_totalRounds  •  ',
+                                style: AppTextStyles.body,
+                              ),
+                              Icon(
+                                Icons.star_rounded,
+                                size: 22,
+                                color: AppColors.star(calm),
+                              ),
+                              Text(' $_roundStars', style: AppTextStyles.body),
+                            ],
                           ),
                         ),
                         RoundIconButton(
                           icon: Icons.volume_up_rounded,
-                          color: accent,
+                          color: accentDeep,
                           onPressed: _replayPrompt,
                         ),
                       ],
@@ -403,13 +429,18 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
               ),
             ),
           ),
-          if (_celebrating) CelebrationOverlay(praise: _praise, calm: calm),
+          if (_celebrating)
+            CelebrationOverlay(
+              praise: _praise,
+              calm: calm,
+              stickerIds: _newStickers,
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildFinnRow() {
+  Widget _buildFinnRow(bool calm) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Row(
@@ -420,7 +451,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card(calm),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(

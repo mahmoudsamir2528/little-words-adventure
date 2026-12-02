@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/stickers_data.dart';
 import '../data/words_data.dart';
 import '../models/word.dart';
 import '../services/audio/audio_service.dart';
@@ -17,13 +16,14 @@ import '../widgets/game_bits.dart';
 import '../widgets/illustration.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/page_transitions.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/world_decor.dart';
 
 /// Letter Lagoon — ABC & Phonics Playground (Step 2b).
 ///
 /// Two modes, both spoken and icon-driven (no reading required):
 /// - **Explore:** big A–Z letter tiles. Tapping a letter shows it huge
-///   with its phonics word ("A! Apple!") and says it out loud.
+///   with clean helper text ("A is for Apple") and says it out loud.
 /// - **Find it!:** Finn asks for a letter by sound ("Can you find B?")
 ///   and the child taps the right tile from four big choices. A star
 ///   per correct find; gentle encouragement (and a wiggle hint on the
@@ -126,9 +126,9 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     setState(() {
       _selected = letterWord;
       _finn = MascotExpression.happy;
-      _prompt = '${letterWord.letter}! ${letterWord.word}!';
+      _prompt = letterWord.helperText;
     });
-    _audio.speak('${letterWord.letter}! ${letterWord.word}!');
+    _audio.speak(letterWord.spokenPhrase);
   }
 
   void _startFindRound() {
@@ -178,7 +178,12 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
         AppConstants.gameAbc,
       );
       if (!mounted) return;
-      _newStickers.addAll(unlocked);
+      if (unlocked.isNotEmpty) {
+        setState(() => _newStickers.addAll(unlocked));
+        Future<void>.delayed(gentleDuration(620, calm), () {
+          if (mounted) _audio.playStickerUnlock();
+        });
+      }
       Future<void>.delayed(gentleDuration(900, calm), () {
         if (mounted) _audio.speakPraise(_praise);
       });
@@ -203,12 +208,11 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   }
 
   void _showEndDialog() {
-    final String stickerLine = _newStickers.isEmpty
-        ? ''
-        : '\nNew sticker: ${_newStickers.map((id) => allStickers.firstWhere((s) => s.id == id).name).join(', ')}!';
+    final bool calm = context.read<SettingsService>().calmMode;
+    final Color accent = AppColors.islandColor(AppConstants.gameAbc, calm);
     showGentleDialog<void>(
       context: context,
-      calm: context.read<SettingsService>().calmMode,
+      calm: calm,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -219,6 +223,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
               expression: MascotExpression.cheer,
               size: 120,
               animate: false,
+              motion: MascotMotion.celebrate,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -228,38 +233,49 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'You found $_roundStars out of $_totalRounds letters!$stickerLine',
+              'You found $_roundStars out of $_totalRounds letters!',
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
+            if (_newStickers.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
+            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _switchMode(_AbcMode.explore);
-            },
-            child: const Text('Explore', style: AppTextStyles.body),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.lagoon,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          PressableScale(
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _switchMode(_AbcMode.explore);
+              },
+              child: const Text('Explore', style: AppTextStyles.body),
             ),
-            onPressed: () {
-              Navigator.of(context).pop();
-              _roundStars = 0;
-              _round = 0;
-              _newStickers.clear();
-              _startFindRound();
-            },
-            child: const Text('Play again', style: AppTextStyles.button),
+          ),
+          PressableScale(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.deep(accent, calm),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                _roundStars = 0;
+                _round = 0;
+                _newStickers.clear();
+                _startFindRound();
+              },
+              child: const Text('Play again', style: AppTextStyles.button),
+            ),
           ),
         ],
       ),
@@ -270,7 +286,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   Widget build(BuildContext context) {
     final bool calm = context.watch<SettingsService>().calmMode;
     final Color accent = AppColors.islandColor(AppConstants.gameAbc, calm);
-    final Color accentDeep = Color.lerp(accent, Colors.black, 0.18) ?? accent;
+    final Color accentDeep = AppColors.deep(accent, calm);
 
     return Scaffold(
       backgroundColor: calm ? AppColors.calmCream : AppColors.cream,
@@ -307,25 +323,30 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
                       baseColor: accent,
                     ),
                   ),
-                  _buildFinnRow(),
+                  _buildFinnRow(calm),
                   const SizedBox(height: 10),
-                  _buildModeToggle(accent),
+                  _buildModeToggle(accentDeep, calm),
                   const SizedBox(height: 10),
                   if (_mode == _AbcMode.explore)
-                    Expanded(child: _buildExplore(accent, accentDeep))
+                    Expanded(child: _buildExplore(accent, accentDeep, calm))
                   else
-                    Expanded(child: _buildFind(accent, accentDeep)),
+                    Expanded(child: _buildFind(accent, accentDeep, calm)),
                 ],
               ),
             ),
           ),
-          if (_celebrating) CelebrationOverlay(praise: _praise, calm: calm),
+          if (_celebrating)
+            CelebrationOverlay(
+              praise: _praise,
+              calm: calm,
+              stickerIds: _newStickers,
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildFinnRow() {
+  Widget _buildFinnRow(bool calm) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Row(
@@ -336,7 +357,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card(calm),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
@@ -354,7 +375,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     );
   }
 
-  Widget _buildModeToggle(Color accent) {
+  Widget _buildModeToggle(Color accent, bool calm) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
@@ -364,6 +385,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
               label: 'Explore',
               active: _mode == _AbcMode.explore,
               activeColor: accent,
+              calm: calm,
               onTap: () => _switchMode(_AbcMode.explore),
             ),
           ),
@@ -373,6 +395,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
               label: 'Find it!',
               active: _mode == _AbcMode.find,
               activeColor: accent,
+              calm: calm,
               onTap: () => _switchMode(_AbcMode.find),
             ),
           ),
@@ -381,7 +404,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     );
   }
 
-  Widget _buildExplore(Color accent, Color accentDeep) {
+  Widget _buildExplore(Color accent, Color accentDeep, bool calm) {
     final LetterWord selected = _selected ?? alphabetWords.first;
     return Column(
       children: [
@@ -391,6 +414,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             letterWord: selected,
             accent: accent,
             accentDeep: accentDeep,
+            calm: calm,
           ),
         ),
         const SizedBox(height: 12),
@@ -415,9 +439,11 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
                   return _LetterTile(
                     letter: letterWord.letter,
                     emoji: letterWord.emoji,
+                    imageAsset: letterWord.imageAsset,
                     selected: _selected == letterWord,
                     accent: accent,
                     accentDeep: accentDeep,
+                    calm: calm,
                     onTap: () => _onLetterTap(letterWord),
                   );
                 },
@@ -429,7 +455,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     );
   }
 
-  Widget _buildFind(Color accent, Color accentDeep) {
+  Widget _buildFind(Color accent, Color accentDeep, bool calm) {
     return Column(
       children: [
         Padding(
@@ -437,14 +463,24 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  'Round $_round of $_totalRounds  •  ⭐ $_roundStars',
-                  style: AppTextStyles.body,
+                child: Row(
+                  children: [
+                    Text(
+                      'Round $_round of $_totalRounds  •  ',
+                      style: AppTextStyles.body,
+                    ),
+                    Icon(
+                      Icons.star_rounded,
+                      size: 22,
+                      color: AppColors.star(calm),
+                    ),
+                    Text(' $_roundStars', style: AppTextStyles.body),
+                  ],
                 ),
               ),
               RoundIconButton(
                 icon: Icons.volume_up_rounded,
-                color: accent,
+                color: accentDeep,
                 onPressed: _replayPrompt,
               ),
             ],
@@ -470,6 +506,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
                 big: true,
                 accent: accent,
                 accentDeep: accentDeep,
+                calm: calm,
                 wiggleKey: isTarget ? _hintCount : 0,
                 onTap: () => _onOptionTap(letterWord),
               );
@@ -487,23 +524,27 @@ class _ModeButton extends StatelessWidget {
     required this.label,
     required this.active,
     required this.activeColor,
+    required this.calm,
     required this.onTap,
   });
 
   final String label;
   final bool active;
   final Color activeColor;
+  final bool calm;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: onTap,
+      semanticsLabel: label,
+      selected: active,
       child: Container(
-        height: 56,
+        height: 72,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? activeColor : Colors.white,
+          color: active ? activeColor : AppColors.card(calm),
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -541,26 +582,28 @@ class _LetterHero extends StatelessWidget {
     required this.letterWord,
     required this.accent,
     required this.accentDeep,
+    required this.calm,
   });
 
   final LetterWord letterWord;
   final Color accent;
   final Color accentDeep;
+  final bool calm;
 
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       key: ValueKey<String>(letterWord.letter),
-      tween: Tween<double>(begin: 0.6, end: 1.0),
-      duration: const Duration(milliseconds: 450),
-      curve: Curves.elasticOut,
+      tween: Tween<double>(begin: calm ? 0.985 : 0.94, end: 1.0),
+      duration: Duration(milliseconds: calm ? 320 : 380),
+      curve: calm ? Curves.easeOut : Curves.easeOutBack,
       builder: (context, value, child) =>
           Transform.scale(scale: value, child: child),
       child: Container(
         height: 148,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(calm),
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
@@ -666,7 +709,7 @@ class _LetterHero extends StatelessWidget {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.center,
                                     child: Text(
-                                      letterWord.phonics,
+                                      letterWord.helperText,
                                       style: AppTextStyles.caption.copyWith(
                                         color: accentDeep,
                                         fontWeight: FontWeight.w800,
@@ -696,12 +739,14 @@ class _LetterHero extends StatelessWidget {
 
 /// One tappable letter tile. [wiggleKey] > 0 makes the tile do a
 /// gentle hint wiggle (used for the right answer after a miss).
-class _LetterTile extends StatefulWidget {
+class _LetterTile extends StatelessWidget {
   const _LetterTile({
     required this.letter,
     required this.emoji,
+    this.imageAsset,
     required this.accent,
     required this.accentDeep,
+    required this.calm,
     required this.onTap,
     this.selected = false,
     this.big = false,
@@ -710,19 +755,14 @@ class _LetterTile extends StatefulWidget {
 
   final String letter;
   final String? emoji;
+  final String? imageAsset;
   final Color accent;
   final Color accentDeep;
+  final bool calm;
   final VoidCallback onTap;
   final bool selected;
   final bool big;
   final int wiggleKey;
-
-  @override
-  State<_LetterTile> createState() => _LetterTileState();
-}
-
-class _LetterTileState extends State<_LetterTile> {
-  double _scale = 1.0;
 
   @override
   Widget build(BuildContext context) {
@@ -732,14 +772,14 @@ class _LetterTileState extends State<_LetterTile> {
           constraints.hasBoundedWidth ? constraints.maxWidth : 120,
           constraints.hasBoundedHeight ? constraints.maxHeight : 120,
         );
-        final double emojiSlot = widget.emoji == null
+        final double emojiSlot = emoji == null
             ? 0
             : (shortest * 0.34).clamp(24.0, 38.0).toDouble();
         // Padding (16) + gap (2) + emoji slot + letter slot must fit
         // inside the tile's shortest side, especially on narrow
         // phones where an explore tile can be only ~73dp square.
         final double letterBudget = (shortest - 18 - emojiSlot) / 1.08;
-        final double letterSize = widget.big
+        final double letterSize = big
             ? math.min(
                 (shortest * 0.46).clamp(48.0, 78.0).toDouble(),
                 letterBudget,
@@ -753,7 +793,7 @@ class _LetterTileState extends State<_LetterTile> {
           height: double.infinity,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: widget.selected ? widget.accent : Colors.white,
+            color: selected ? accent : AppColors.card(calm),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
@@ -771,38 +811,28 @@ class _LetterTileState extends State<_LetterTile> {
                 height: letterSize * 1.08,
                 child: Center(
                   child: Text(
-                    widget.letter,
+                    letter,
                     style: TextStyle(
                       fontSize: letterSize,
                       fontWeight: FontWeight.w900,
-                      color: widget.selected ? Colors.white : widget.accentDeep,
+                      color: selected ? Colors.white : accentDeep,
                       height: 1.0,
                     ),
                     textAlign: TextAlign.center,
                   ),
                 ),
               ),
-              if (widget.emoji != null) ...[
+              if (emoji != null) ...[
                 const SizedBox(height: 2),
                 SizedBox(
                   width: emojiSlot,
                   height: emojiSlot,
                   child: Center(
-                    child: SizedBox(
-                      width: emojiSlot,
-                      height: emojiSlot,
-                      child: FittedBox(
-                        fit: BoxFit.contain,
-                        alignment: Alignment.center,
-                        child: Text(
-                          widget.emoji!,
-                          style: TextStyle(
-                            fontSize: emojiSlot * 0.82,
-                            height: 1.0,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
+                    child: SoftIllustration(
+                      assetPath: imageAsset,
+                      fallbackEmoji: emoji!,
+                      size: emojiSlot,
+                      borderRadius: emojiSlot * 0.30,
                     ),
                   ),
                 ),
@@ -813,30 +843,27 @@ class _LetterTileState extends State<_LetterTile> {
       },
     );
 
-    final Widget wiggled = widget.wiggleKey > 0
+    final Widget wiggled = wiggleKey > 0
         ? TweenAnimationBuilder<double>(
-            key: ValueKey<int>(widget.wiggleKey),
+            key: ValueKey<int>(wiggleKey),
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 600),
+            duration: Duration(milliseconds: calm ? 760 : 600),
             builder: (context, value, child) {
               final double angle =
-                  math.sin(value * math.pi * 2) * 0.09 * (1 - value);
+                  math.sin(value * math.pi * 2) *
+                  (calm ? 0.035 : 0.09) *
+                  (1 - value);
               return Transform.rotate(angle: angle, child: child);
             },
             child: card,
           )
         : card;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _scale = 0.92),
-      onTapUp: (_) => setState(() => _scale = 1.0),
-      onTapCancel: () => setState(() => _scale = 1.0),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _scale,
-        duration: const Duration(milliseconds: 120),
-        child: wiggled,
-      ),
+    return PressableScale(
+      onTap: onTap,
+      semanticsLabel: 'Letter $letter',
+      selected: selected,
+      child: wiggled,
     );
   }
 }

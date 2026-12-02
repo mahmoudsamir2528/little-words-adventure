@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/stickers_data.dart';
+import '../models/sticker.dart';
+import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
+import 'illustration.dart';
+import 'pressable_scale.dart';
 import 'star_burst.dart';
 
 /// Calm-aware pacing for celebration delays: in calm mode everything
@@ -33,10 +38,12 @@ class CelebrationOverlay extends StatelessWidget {
     super.key,
     required this.praise,
     required this.calm,
+    this.stickerIds = const <String>[],
   });
 
   final String praise;
   final bool calm;
+  final List<String> stickerIds;
 
   @override
   Widget build(BuildContext context) {
@@ -55,32 +62,50 @@ class CelebrationOverlay extends StatelessWidget {
           );
         },
         child: Container(
-          color: Colors.white.withValues(alpha: 0.45),
+          color: AppColors.card(calm).withValues(alpha: calm ? 0.58 : 0.45),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (calm)
-                  const Icon(
+                  Icon(
                     Icons.star_rounded,
-                    size: 110,
-                    color: Color(0xFFFFD93D),
+                    size: 104,
+                    color: AppColors.star(true),
                   )
                 else
                   const StarBurst(size: 120),
                 const SizedBox(height: 12),
-                Text(
-                  praise,
-                  style: AppTextStyles.heading.copyWith(
-                    shadows: const [
-                      Shadow(
-                        color: Color(0xFFFFFFFF),
-                        blurRadius: 12,
-                        offset: Offset(0, 0),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 26,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.card(calm),
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.10),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
                       ),
                     ],
                   ),
+                  child: Text(
+                    praise,
+                    style: AppTextStyles.heading,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
+                if (stickerIds.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  StickerUnlockNotice(
+                    stickerIds: stickerIds,
+                    calm: calm,
+                    compact: true,
+                  ),
+                ],
               ],
             ),
           ),
@@ -96,31 +121,123 @@ class RoundIconButton extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
+    this.semanticsLabel = 'Hear it again',
   });
 
   final IconData icon;
   final Color color;
   final VoidCallback onPressed;
+  final String semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
+    return PressableScale(
+      child: Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: IconButton(
+          tooltip: semanticsLabel,
+          icon: Icon(icon, size: 34, color: Colors.white),
+          onPressed: onPressed,
+        ),
+      ),
+    );
+  }
+}
+
+/// Clear, shared "new sticker" notice for dialogs/celebrations.
+///
+/// Shows the actual sticker artwork (not an emoji placeholder) and
+/// name so the reward is unmistakable to both child and parent.
+class StickerUnlockNotice extends StatelessWidget {
+  const StickerUnlockNotice({
+    super.key,
+    required this.stickerIds,
+    this.calm = false,
+    this.compact = false,
+  });
+
+  final List<String> stickerIds;
+  final bool calm;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Sticker> stickers = stickerIds
+        .map((id) => allStickers.where((s) => s.id == id).firstOrNull)
+        .whereType<Sticker>()
+        .toList();
+    if (stickers.isEmpty) return const SizedBox.shrink();
+
+    final double artSize = compact ? 54 : 68;
     return Container(
-      width: 56,
-      height: 56,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 14 : 18,
+        vertical: compact ? 10 : 12,
+      ),
       decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+        color: AppColors.calmify(const Color(0xFFFFF3D6), calm, amount: 0.45),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppColors.star(calm).withValues(alpha: 0.75),
+          width: 2,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final Sticker sticker in stickers) ...[
+            SoftIllustration(
+              assetPath: sticker.imageAsset,
+              fallbackEmoji: sticker.emoji,
+              size: artSize,
+              borderRadius: artSize * 0.28,
+              semanticsLabel: sticker.name,
+            ),
+            const SizedBox(width: 12),
+          ],
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 20,
+                      color: AppColors.deep(AppColors.star(calm), calm),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      stickers.length == 1 ? 'New sticker!' : 'New stickers!',
+                      style: AppTextStyles.body.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  stickers.map((s) => s.name).join(' • '),
+                  style: AppTextStyles.body,
+                ),
+              ],
+            ),
           ),
         ],
-      ),
-      child: IconButton(
-        icon: Icon(icon, size: 28, color: Colors.white),
-        onPressed: onPressed,
       ),
     );
   }

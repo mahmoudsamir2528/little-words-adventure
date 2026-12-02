@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/word.dart';
+import '../services/progress/settings_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import 'illustration.dart';
+import 'pressable_scale.dart';
 
 /// Real colours for the colour words, so the child sees the actual
 /// colour instead of a coloured-dot emoji.
@@ -27,7 +30,7 @@ const Map<String, Color> _colorSwatches = <String, Color>{
 /// not change the card's internal layout. The illustration scales
 /// down on narrow tiles instead of overflowing. [wiggleKey] > 0 makes
 /// the card do a gentle hint wiggle.
-class WordTile extends StatefulWidget {
+class WordTile extends StatelessWidget {
   const WordTile({
     super.key,
     required this.word,
@@ -45,27 +48,20 @@ class WordTile extends StatefulWidget {
   final bool visited;
   final int wiggleKey;
 
-  @override
-  State<WordTile> createState() => _WordTileState();
-}
-
-class _WordTileState extends State<WordTile> {
-  double _scale = 1.0;
-
-  Widget _illustration(double slotSize) {
+  Widget _illustration(BuildContext context, double slotSize, bool calm) {
     // Keep the visible badge slightly smaller than its fixed slot for
     // numbers/colours, matching the framed artwork's visual weight.
     final double badgeSize = slotSize * 0.94;
-    if (widget.categoryId == 'numbers') {
-      final String digit = widget.word.id.split('_').last;
+    if (categoryId == 'numbers') {
+      final String digit = word.id.split('_').last;
       return Container(
         width: badgeSize,
         height: badgeSize,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.cream,
+          color: AppColors.card(calm),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 4),
+          border: Border.all(color: AppColors.card(calm), width: 4),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.10),
@@ -85,9 +81,7 @@ class _WordTileState extends State<WordTile> {
               style: TextStyle(
                 fontSize: 64,
                 fontWeight: FontWeight.w900,
-                color:
-                    Color.lerp(widget.color, Colors.black, 0.22) ??
-                    widget.color,
+                color: Color.lerp(color, Colors.black, 0.22) ?? color,
                 height: 1.0,
               ),
               textAlign: TextAlign.center,
@@ -96,8 +90,8 @@ class _WordTileState extends State<WordTile> {
         ),
       );
     }
-    if (widget.categoryId == 'colors') {
-      final Color swatch = _colorSwatches[widget.word.text] ?? widget.color;
+    if (categoryId == 'colors') {
+      final Color swatch = _colorSwatches[word.text] ?? color;
       return Container(
         width: badgeSize,
         height: badgeSize,
@@ -145,16 +139,22 @@ class _WordTileState extends State<WordTile> {
       );
     }
     return SoftIllustration(
-      assetPath: widget.word.imageAsset,
-      fallbackEmoji: widget.word.emoji,
+      assetPath: word.imageAsset,
+      fallbackEmoji: word.emoji,
       size: slotSize,
       borderRadius: slotSize * 0.28,
-      semanticsLabel: widget.word.text,
+      semanticsLabel: word.text,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    bool calm = false;
+    try {
+      calm = context.watch<SettingsService>().calmMode;
+    } on ProviderNotFoundException {
+      calm = false;
+    }
     final Widget card = LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.hasBoundedWidth
@@ -176,13 +176,10 @@ class _WordTileState extends State<WordTile> {
           height: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.card(calm),
             borderRadius: BorderRadius.circular(28),
-            border: widget.visited
-                ? Border.all(
-                    color: widget.color.withValues(alpha: 0.7),
-                    width: 3,
-                  )
+            border: visited
+                ? Border.all(color: color.withValues(alpha: 0.7), width: 3)
                 : null,
             boxShadow: [
               BoxShadow(
@@ -198,7 +195,9 @@ class _WordTileState extends State<WordTile> {
             children: [
               SizedBox(
                 height: illustrationSize,
-                child: Center(child: _illustration(illustrationSize)),
+                child: Center(
+                  child: _illustration(context, illustrationSize, calm),
+                ),
               ),
               const SizedBox(height: 6),
               SizedBox(
@@ -208,7 +207,7 @@ class _WordTileState extends State<WordTile> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.center,
                     child: Text(
-                      widget.word.text,
+                      word.text,
                       style: AppTextStyles.body.copyWith(height: 1.0),
                       textAlign: TextAlign.center,
                       maxLines: 1,
@@ -220,11 +219,13 @@ class _WordTileState extends State<WordTile> {
               SizedBox(
                 height: 22,
                 child: Center(
-                  child: widget.visited
-                      ? const Icon(
+                  child: visited
+                      ? Icon(
                           Icons.check_circle_rounded,
                           size: 20,
-                          color: Color(0xFF58B368),
+                          color: calm
+                              ? AppColors.woodsCalm
+                              : const Color(0xFF58B368),
                         )
                       : const SizedBox(width: 20, height: 20),
                 ),
@@ -235,30 +236,26 @@ class _WordTileState extends State<WordTile> {
       },
     );
 
-    final Widget wiggled = widget.wiggleKey > 0
+    final Widget wiggled = wiggleKey > 0
         ? TweenAnimationBuilder<double>(
-            key: ValueKey<int>(widget.wiggleKey),
+            key: ValueKey<int>(wiggleKey),
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 600),
+            duration: Duration(milliseconds: calm ? 760 : 600),
             builder: (context, value, child) {
               final double angle =
-                  math.sin(value * math.pi * 2) * 0.09 * (1 - value);
+                  math.sin(value * math.pi * 2) *
+                  (calm ? 0.035 : 0.09) *
+                  (1 - value);
               return Transform.rotate(angle: angle, child: child);
             },
             child: card,
           )
         : card;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _scale = 0.92),
-      onTapUp: (_) => setState(() => _scale = 1.0),
-      onTapCancel: () => setState(() => _scale = 1.0),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _scale,
-        duration: const Duration(milliseconds: 120),
-        child: wiggled,
-      ),
+    return PressableScale(
+      onTap: onTap,
+      semanticsLabel: word.text,
+      child: wiggled,
     );
   }
 }

@@ -7,12 +7,14 @@ import 'package:provider/provider.dart';
 import '../services/audio/audio_service.dart';
 import '../services/progress/progress_service.dart';
 import '../services/progress/settings_service.dart';
+import '../utils/app_assets.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
 import '../widgets/big_button.dart';
 import '../widgets/mascot_widget.dart';
 import '../widgets/page_transitions.dart';
+import '../widgets/pressable_scale.dart';
 import '../widgets/progress_bar.dart';
 import '../widgets/world_decor.dart';
 import 'abc_playground.dart';
@@ -39,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // The bubble shows Arabic when the parent enables it; Finn's voice
   // always speaks the English line, so learning stays in English.
   int _greetingIndex = 0;
+  int _greetingNonce = 0;
   bool _greeted = false;
 
   @override
@@ -46,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Finn says hello shortly after the home screen appears.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppAssetPreloader.precacheSecondaryImages(context);
       Future<void>.delayed(const Duration(milliseconds: 700), () {
         if (!mounted || _greeted) return;
         _greeted = true;
@@ -58,7 +62,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onFinnTap() {
     final int next = Random().nextInt(AppConstants.greetings.length);
-    setState(() => _greetingIndex = next);
+    setState(() {
+      _greetingIndex = next;
+      _greetingNonce += 1;
+    });
     final AudioService audio = context.read<AudioService>();
     audio.playPop();
     audio.speak(AppConstants.greetings[next]);
@@ -212,6 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(width: 12),
                             _HoldToOpenButton(
+                              calm: calm,
                               onOpen: () {
                                 Navigator.of(context).push(
                                   GentlePageRoute<void>(
@@ -255,6 +263,9 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: settings.soundOn
                 ? Icons.volume_up_rounded
                 : Icons.volume_off_rounded,
+            label: settings.soundOn ? 'Sound on' : 'Sound off',
+            active: settings.soundOn,
+            calm: calm,
             onPressed: () async {
               final AudioService audio = context.read<AudioService>();
               final bool next = !settings.soundOn;
@@ -265,6 +276,9 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           _RoundIconButton(
             icon: calm ? Icons.nightlight_round : Icons.wb_sunny_rounded,
+            label: calm ? 'Calm on' : 'Calm off',
+            active: calm,
+            calm: calm,
             onPressed: () async {
               final AudioService audio = context.read<AudioService>();
               final bool next = !calm;
@@ -289,6 +303,8 @@ class _HomeScreenState extends State<HomeScreen> {
           MascotWidget(
             expression: MascotExpression.happy,
             size: 132,
+            motion: MascotMotion.greeting,
+            motionNonce: _greetingNonce,
             onTap: _onFinnTap,
           ),
           const SizedBox(width: 14),
@@ -296,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card(calm),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
@@ -350,7 +366,7 @@ const List<_Island> _islands = [
   ),
 ];
 
-class _IslandCard extends StatefulWidget {
+class _IslandCard extends StatelessWidget {
   const _IslandCard({
     required this.island,
     required this.calm,
@@ -364,109 +380,96 @@ class _IslandCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_IslandCard> createState() => _IslandCardState();
-}
-
-class _IslandCardState extends State<_IslandCard> {
-  double _scale = 1.0;
-
-  @override
   Widget build(BuildContext context) {
-    final Color base = AppColors.islandColor(widget.island.id, widget.calm);
-    final Color deep = Color.lerp(base, Colors.black, 0.16) ?? base;
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _scale = 0.94),
-      onTapUp: (_) => setState(() => _scale = 1.0),
-      onTapCancel: () => setState(() => _scale = 1.0),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _scale,
-        duration: const Duration(milliseconds: 120),
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [base, deep],
+    final Color base = AppColors.islandColor(island.id, calm);
+    final Color deep = AppColors.deep(base, calm);
+    return PressableScale(
+      onTap: onTap,
+      semanticsLabel: '${island.title}. ${island.subtitle}',
+      child: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [base, deep],
+          ),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
             ),
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: iconSize,
+                child: Center(
+                  child: IslandHeroBanner(
+                    islandId: island.id,
+                    baseColor: base,
+                    height: iconSize,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 30,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      island.title,
+                      style: AppTextStyles.islandTitle.copyWith(
+                        height: 1.0,
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 3,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 22,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: Text(
+                      island.subtitle,
+                      style: AppTextStyles.islandSubtitle.copyWith(
+                        height: 1.0,
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 3,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
               ),
             ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: widget.iconSize,
-                  child: Center(
-                    child: IslandHeroBanner(
-                      islandId: widget.island.id,
-                      baseColor: base,
-                      height: widget.iconSize,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  height: 30,
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.center,
-                      child: Text(
-                        widget.island.title,
-                        style: AppTextStyles.islandTitle.copyWith(
-                          height: 1.0,
-                          shadows: const [
-                            Shadow(
-                              color: Color(0x40000000),
-                              blurRadius: 3,
-                              offset: Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 22,
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.center,
-                      child: Text(
-                        widget.island.subtitle,
-                        style: AppTextStyles.islandSubtitle.copyWith(
-                          height: 1.0,
-                          shadows: const [
-                            Shadow(
-                              color: Color(0x40000000),
-                              blurRadius: 3,
-                              offset: Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -475,30 +478,77 @@ class _IslandCardState extends State<_IslandCard> {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({required this.icon, required this.onPressed});
+  const _RoundIconButton({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.calm,
+    required this.onPressed,
+  });
 
   final IconData icon;
+  final String label;
+  final bool active;
+  final bool calm;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.10),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+    final Color background = active
+        ? (calm ? AppColors.calmLavender : const Color(0xFFFFE3B3))
+        : AppColors.card(calm);
+    return PressableScale(
+      child: Tooltip(
+        message: label,
+        child: Semantics(
+          button: true,
+          toggled: active,
+          label: label,
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: background,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active
+                    ? AppColors.deep(background, calm).withValues(alpha: 0.35)
+                    : AppColors.softSurface(calm),
+                width: 2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onPressed,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 27, color: AppColors.ink),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        height: 1.0,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
-      child: IconButton(
-        icon: Icon(icon, size: 28, color: AppColors.ink),
-        onPressed: onPressed,
+        ),
       ),
     );
   }
@@ -507,9 +557,10 @@ class _RoundIconButton extends StatelessWidget {
 /// Grown-Ups Corner gate: press and hold for 1.5 seconds to open.
 /// Children cannot stumble into parent settings by accident.
 class _HoldToOpenButton extends StatefulWidget {
-  const _HoldToOpenButton({required this.onOpen});
+  const _HoldToOpenButton({required this.onOpen, required this.calm});
 
   final VoidCallback onOpen;
+  final bool calm;
 
   @override
   State<_HoldToOpenButton> createState() => _HoldToOpenButtonState();
@@ -551,47 +602,53 @@ class _HoldToOpenButtonState extends State<_HoldToOpenButton> {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => _startHold(),
-      onPointerUp: (_) => _cancelHold(),
-      onPointerCancel: (_) => _cancelHold(),
-      child: Container(
-        width: AppConstants.minTouchTarget,
-        height: AppConstants.minTouchTarget,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.10),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            SizedBox(
-              width: 52,
-              height: 52,
-              child: CircularProgressIndicator(
-                value: _progress,
-                strokeWidth: 4,
-                backgroundColor: AppColors.cream,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  AppColors.coral,
+    return Semantics(
+      button: true,
+      label: 'Grown-Ups Corner. Press and hold to open.',
+      child: PressableScale(
+        child: Listener(
+          onPointerDown: (_) => _startHold(),
+          onPointerUp: (_) => _cancelHold(),
+          onPointerCancel: (_) => _cancelHold(),
+          child: Container(
+            width: AppConstants.minTouchTarget,
+            height: AppConstants.minTouchTarget,
+            decoration: BoxDecoration(
+              color: AppColors.card(widget.calm),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
                 ),
-              ),
-            ),
-            const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock_rounded, size: 22, color: AppColors.ink),
-                Text('Grown-Ups', style: TextStyle(fontSize: 10)),
               ],
             ),
-          ],
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: CircularProgressIndicator(
+                    value: _progress,
+                    strokeWidth: 4,
+                    backgroundColor: AppColors.softSurface(widget.calm),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      widget.calm ? AppColors.calmCoral : AppColors.coral,
+                    ),
+                  ),
+                ),
+                const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_rounded, size: 22, color: AppColors.ink),
+                    Text('Grown-Ups', style: TextStyle(fontSize: 10)),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

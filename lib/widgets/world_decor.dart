@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/progress/settings_service.dart';
+import '../utils/app_assets.dart';
 
 import '../utils/app_colors.dart';
 
@@ -88,13 +92,14 @@ class _SkyPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Color sunColor = calm ? AppColors.calmSunny : AppColors.sunny;
-    final Color cloudColor = Colors.white.withValues(alpha: 0.85);
+    final Color cloudColor = AppColors.card(calm)
+        .withValues(alpha: calm ? 0.62 : 0.85);
 
     // Sun: soft disc with short rounded rays, top-right.
     final Offset sunCenter = Offset(size.width * 0.86, size.height * 0.075);
     final double sunRadius = size.width * 0.075;
     final Paint rayPaint = Paint()
-      ..color = sunColor.withValues(alpha: 0.75)
+      ..color = sunColor.withValues(alpha: calm ? 0.48 : 0.75)
       ..strokeWidth = sunRadius * 0.16
       ..strokeCap = StrokeCap.round;
     for (int i = 0; i < 8; i++) {
@@ -243,7 +248,7 @@ class _HillsPainter extends CustomPainter {
 
     // A few tiny flowers peeking out of the front hill.
     final Paint flowerPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.8);
+      ..color = AppColors.card(calm).withValues(alpha: calm ? 0.55 : 0.8);
     for (final Offset spot in <Offset>[
       Offset(size.width * 0.18, size.height * 0.78),
       Offset(size.width * 0.52, size.height * 0.86),
@@ -282,19 +287,8 @@ class IslandScene extends StatelessWidget {
   /// (for example in a game hero banner); the circle stays centred.
   final double height;
 
-  String get _assetPath {
-    switch (islandId) {
-      case 'words':
-        return 'assets/images/islands/island_woods.png';
-      case 'listen':
-        return 'assets/images/islands/island_lake.png';
-      case 'discovery':
-        return 'assets/images/islands/island_cove.png';
-      case 'abc':
-      default:
-        return 'assets/images/islands/island_lagoon.png';
-    }
-  }
+  String get _assetPath =>
+      AppAssets.islandImages[islandId] ?? AppAssets.islandImages['abc']!;
 
   Widget _fallbackScene() {
     return Container(
@@ -309,11 +303,12 @@ class IslandScene extends StatelessWidget {
     );
   }
 
-  Widget _semanticCue(double size) {
+  Widget _semanticCue(double size, bool calm) {
     switch (islandId) {
       case 'words':
         return _IslandCueBadge(
           size: size,
+          calm: calm,
           child: ClipOval(
             child: Image.asset(
               'assets/images/words/cat.png',
@@ -332,6 +327,7 @@ class IslandScene extends StatelessWidget {
       case 'listen':
         return _IslandCueBadge(
           size: size,
+          calm: calm,
           child: Center(
             child: Icon(
               Icons.hearing_rounded,
@@ -353,9 +349,9 @@ class IslandScene extends StatelessWidget {
           height: size * 0.36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.96),
+            color: AppColors.card(calm).withValues(alpha: 0.97),
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: Colors.white, width: 2),
+            border: Border.all(color: AppColors.card(calm), width: 2),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.16),
@@ -390,6 +386,12 @@ class IslandScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    bool calm = false;
+    try {
+      calm = context.watch<SettingsService>().calmMode;
+    } on ProviderNotFoundException {
+      calm = false;
+    }
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -400,7 +402,7 @@ class IslandScene extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.cream,
+              color: AppColors.card(calm),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.14),
@@ -425,21 +427,32 @@ class IslandScene extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (calm)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ColoredBox(
+                          color: AppColors.calmCream.withValues(alpha: 0.14),
+                        ),
+                      ),
+                    ),
                   if (islandId == 'discovery')
-                    Center(child: _semanticCue(height))
+                    Center(child: _semanticCue(height, calm))
                   else
                     Positioned(
                       left: 0,
                       right: 0,
                       bottom: height * 0.055,
-                      child: Center(child: _semanticCue(height)),
+                      child: Center(child: _semanticCue(height, calm)),
                     ),
                   Positioned.fill(
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
+                          border: Border.all(
+                            color: AppColors.card(calm),
+                            width: 3,
+                          ),
                         ),
                       ),
                     ),
@@ -488,9 +501,14 @@ class _CueLetter extends StatelessWidget {
 
 /// White circular badge used for the cat/ear foreground cues.
 class _IslandCueBadge extends StatelessWidget {
-  const _IslandCueBadge({required this.size, required this.child});
+  const _IslandCueBadge({
+    required this.size,
+    required this.calm,
+    required this.child,
+  });
 
   final double size;
+  final bool calm;
   final Widget child;
 
   @override
@@ -501,9 +519,9 @@ class _IslandCueBadge extends StatelessWidget {
       height: diameter,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.97),
+        color: AppColors.card(calm).withValues(alpha: 0.98),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
+        border: Border.all(color: AppColors.card(calm), width: 3),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.16),
@@ -852,7 +870,7 @@ class _AmbientDriftState extends State<AmbientDrift>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        final double dy = math.sin(_controller.value * math.pi * 2) * 5.0;
+        final double dy = math.sin(_controller.value * math.pi * 2) * 3.5;
         return Transform.translate(offset: Offset(0, dy), child: child);
       },
       child: widget.child,

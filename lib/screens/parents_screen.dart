@@ -9,6 +9,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../utils/constants.dart';
 import '../widgets/page_transitions.dart';
+import '../widgets/pressable_scale.dart';
 
 /// Grown-Ups Corner — parent settings.
 ///
@@ -35,7 +36,9 @@ class ParentsScreen extends StatelessWidget {
           : AppColors.cream,
       appBar: AppBar(
         title: const Text('Grown-Ups', style: AppTextStyles.heading),
-        backgroundColor: AppColors.lavender,
+        backgroundColor: settings.calmMode
+            ? AppColors.calmLavender
+            : AppColors.lavender,
         foregroundColor: AppColors.ink,
         elevation: 0,
         centerTitle: true,
@@ -55,9 +58,9 @@ class ParentsScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.star_rounded,
-                        color: Color(0xFFFFB300),
+                        color: AppColors.star(settings.calmMode),
                         size: 30,
                       ),
                       const SizedBox(width: 8),
@@ -76,9 +79,20 @@ class ParentsScreen extends StatelessWidget {
                           Expanded(
                             child: Text(name, style: AppTextStyles.body),
                           ),
-                          Text(
-                            '${progress.progressFor(id).stars} ⭐',
-                            style: AppTextStyles.body,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${progress.progressFor(id).stars}',
+                                style: AppTextStyles.body,
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.star_rounded,
+                                size: 20,
+                                color: AppColors.star(settings.calmMode),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -96,8 +110,10 @@ class ParentsScreen extends StatelessWidget {
           _sectionTitle('Settings'),
           SwitchListTile(
             title: const Text('Sound', style: AppTextStyles.body),
-            subtitle: const Text(
-              'Voice and sound effects',
+            subtitle: Text(
+              settings.soundOn
+                  ? 'On: Finn’s voice and gentle sound effects'
+                  : 'Off: no voice or sound effects',
               style: AppTextStyles.caption,
             ),
             value: settings.soundOn,
@@ -109,7 +125,7 @@ class ParentsScreen extends StatelessWidget {
           SwitchListTile(
             title: const Text('Calm Mode', style: AppTextStyles.body),
             subtitle: const Text(
-              'Softer colours, slower animations, gentler sounds',
+              'Softer colours, much less motion, slower speech and gentler sounds',
               style: AppTextStyles.caption,
             ),
             value: settings.calmMode,
@@ -149,8 +165,12 @@ class ParentsScreen extends StatelessWidget {
                     'Little Words Adventure collects no personal data. '
                     'Stars, stickers and settings are stored only on this '
                     'device. There are no ads, no purchases, no accounts, '
-                    'no links to the outside, no third-party tracking, '
-                    'and the app works fully offline.',
+                    'no links to the outside, and no third-party tracking. '
+                    'Pictures, sound effects, stars and settings are bundled '
+                    'or stored on this device and work offline. Finn\u2019s '
+                    'spoken voice uses the device\u2019s text-to-speech voice, '
+                    'so speech depends on that voice being installed; the '
+                    'games remain playable if it is unavailable.',
                     style: AppTextStyles.bodySoft,
                   ),
                 ],
@@ -158,47 +178,53 @@ class ParentsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          OutlinedButton(
-            onPressed: () async {
-              final bool? confirmed = await showGentleDialog<bool>(
-                context: context,
-                calm: settings.calmMode,
-                builder: (context) => AlertDialog(
-                  title: const Text('Reset progress?'),
-                  content: const Text(
-                    'This erases all stars and stickers on this device.',
+          PressableScale(
+            child: OutlinedButton(
+              onPressed: () async {
+                final bool? confirmed = await showGentleDialog<bool>(
+                  context: context,
+                  calm: settings.calmMode,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Reset progress?'),
+                    content: const Text(
+                      'This erases all stars and stickers on this device.',
+                    ),
+                    actions: [
+                      PressableScale(
+                        child: TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                      PressableScale(
+                        child: TextButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('Reset'),
+                        ),
+                      ),
+                    ],
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Reset'),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed == true && context.mounted) {
-                await context.read<ProgressService>().resetProgress();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Progress reset.')),
-                  );
+                );
+                if (confirmed == true && context.mounted) {
+                  await context.read<ProgressService>().resetProgress();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Progress reset.')),
+                    );
+                  }
                 }
-              }
-            },
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(
-                double.infinity,
-                AppConstants.minTouchTarget,
+              },
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(
+                  double.infinity,
+                  AppConstants.minTouchTarget,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
+              child: const Text('Reset progress', style: AppTextStyles.body),
             ),
-            child: const Text('Reset progress', style: AppTextStyles.body),
           ),
           const SizedBox(height: 24),
           Center(
