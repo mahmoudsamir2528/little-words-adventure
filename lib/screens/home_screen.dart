@@ -15,6 +15,8 @@ import '../widgets/mascot_widget.dart';
 import '../widgets/progress_bar.dart';
 import '../widgets/world_decor.dart';
 import 'abc_playground.dart';
+import 'color_cove.dart';
+import 'listening_lake.dart';
 import 'parents_screen.dart';
 import 'sticker_book.dart';
 import 'words_world.dart';
@@ -23,8 +25,7 @@ import 'words_world.dart';
 ///
 /// Four island cards (the mini-games), Finn the Fox greeting the child,
 /// a star progress bar, the Sticker Book, and the Grown-Ups Corner
-/// (press-and-hold gate). Letter Lagoon and Word Woods are playable
-/// (Step 2b); Listening Lake and Color Cove are still coming soon.
+/// (press-and-hold gate). All four games are playable (Step 2c).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -77,41 +78,22 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+    if (island.id == AppConstants.gameListen) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ListeningLakeScreen(),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const MascotWidget(
-              expression: MascotExpression.encourage,
-              size: 120,
-              animate: false,
-            ),
-            const SizedBox(height: 16),
-            Text('${island.title} is coming soon!',
-                style: AppTextStyles.heading, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            const Text(
-              'Finn is still building this game. Check back soon!',
-              style: AppTextStyles.bodySoft,
-              textAlign: TextAlign.center,
-            ),
-          ],
+      );
+      return;
+    }
+    if (island.id == AppConstants.gameDiscovery) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ColorCoveScreen(),
         ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          BigButton(
-            label: 'OK',
-            color: AppColors.lagoon,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-    );
+      );
+      return;
+    }
   }
 
   @override
@@ -357,10 +339,6 @@ class _IslandCard extends StatefulWidget {
 class _IslandCardState extends State<_IslandCard> {
   double _scale = 1.0;
 
-  bool get _isLocked =>
-      widget.island.id != AppConstants.gameAbc &&
-      widget.island.id != AppConstants.gameWords;
-
   @override
   Widget build(BuildContext context) {
     final Color base = AppColors.islandColor(widget.island.id, widget.calm);
@@ -431,42 +409,6 @@ class _IslandCardState extends State<_IslandCard> {
                   ],
                 ),
               ),
-              if (_isLocked)
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.10),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.lock_rounded,
-                            size: 13, color: AppColors.ink),
-                        SizedBox(width: 4),
-                        Text(
-                          'Soon',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
