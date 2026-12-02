@@ -28,6 +28,12 @@ import 'tts_service.dart';
 /// [syncFromSettings] and [setMuted]/[setCalmMode]. Calm voice settings
 /// are deferred until the current phrase ends.
 class AudioService extends ChangeNotifier {
+  /// Unhurried pause between Letter Lagoon sequence segments.
+  static const Duration normalSequencePause = Duration(milliseconds: 350);
+
+  /// Slightly longer pause in Calm Mode, alongside slower TTS.
+  static const Duration calmSequencePause = Duration(milliseconds: 600);
+
   AudioService() {
     _speechQueue = SpeechQueue(
       player: _tts.speakAndWait,
@@ -154,6 +160,37 @@ class AudioService extends ChangeNotifier {
   Future<void> speakPraise(String text) {
     if (!_ready || _muted) return Future<void>.value();
     return _speechQueue.enqueue(text, protected: true);
+  }
+
+  /// Speak a staged learning sequence, such as Letter Lagoon's
+  /// sound -> letter -> example word.
+  ///
+  /// [onStage] fires as each segment starts so the UI can highlight
+  /// the matching visual cue. A newer sequence replaces only segments
+  /// that have not started; the segment already speaking finishes.
+  /// Queued praise plays before a queued sequence, and praise queued
+  /// during a sequence waits until the sequence completes.
+  ///
+  /// Returns `true` only if every segment played. When muted/not
+  /// ready, [onFinished] is called asynchronously with `false` so a
+  /// highlight can clear instead of getting stuck.
+  Future<bool> speakSequence(
+    List<String> segments, {
+    SpeechStageCallback? onStage,
+    SpeechSequenceFinished? onFinished,
+  }) {
+    if (!_ready || _muted) {
+      if (onFinished != null) {
+        unawaited(Future<void>.microtask(() => onFinished(false)));
+      }
+      return Future<bool>.value(false);
+    }
+    return _speechQueue.enqueueSequence(
+      segments,
+      pause: _calmMode ? calmSequencePause : normalSequencePause,
+      onStage: onStage,
+      onFinished: onFinished,
+    );
   }
 
   /// Play a short sound effect without touching speech.

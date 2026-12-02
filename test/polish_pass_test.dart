@@ -71,10 +71,12 @@ void main() {
           letterWord.helperText,
           '${letterWord.letter} is for ${letterWord.word}',
         );
-        expect(
-          letterWord.spokenPhrase,
-          '${letterWord.letter}! ${letterWord.helperText}!',
-        );
+        expect(letterWord.sequenceSegments, <String>[
+          letterWord.soundText,
+          '${letterWord.letter}.',
+          '${letterWord.word}.',
+        ]);
+        expect(letterWord.spokenPhrase, letterWord.sequenceSegments.join(' '));
         for (final String fragment in banned) {
           expect(
             letterWord.helperText.toLowerCase(),
@@ -85,6 +87,11 @@ void main() {
             letterWord.spokenPhrase.toLowerCase(),
             isNot(contains(fragment)),
             reason: '${letterWord.letter} spoken phrase contains $fragment',
+          );
+          expect(
+            letterWord.soundText.toLowerCase(),
+            isNot(contains(fragment)),
+            reason: '${letterWord.letter} sound cue contains $fragment',
           );
         }
       }

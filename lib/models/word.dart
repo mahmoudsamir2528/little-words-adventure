@@ -30,6 +30,7 @@ class LetterWord {
   const LetterWord({
     required this.letter,
     required this.word,
+    required this.soundText,
     required this.emoji,
     this.imageAsset,
   });
@@ -40,15 +41,31 @@ class LetterWord {
   /// Example word, e.g. "Apple".
   final String word;
 
+  /// Spoken letter-sound cue, e.g. "Ah, ah." for A/Apple.
+  ///
+  /// This is speech-only and deliberately not shown as child-facing
+  /// text. It uses a natural repeated syllable that TTS can pronounce
+  /// without IPA, slashes, or awkward spellings such as "duh".
+  final String soundText;
+
   /// Clean helper text shown beside the speaker cue, e.g.
   /// "D is for Dog". This deliberately avoids IPA, slashes, and
   /// awkward isolated sound spellings; the initial sound is taught
   /// naturally through the example word itself.
   String get helperText => '$letter is for $word';
 
-  /// Natural TTS phrase for a letter tap/prompt, e.g.
-  /// "D! D is for Dog!".
-  String get spokenPhrase => '$letter! $helperText!';
+  /// Ordered Letter Lagoon learning sequence:
+  /// letter sound -> letter name -> example word.
+  List<String> get sequenceSegments => <String>[
+    soundText,
+    '$letter.',
+    '$word.',
+  ];
+
+  /// The full sequence as one readable phrase, kept for tests/docs.
+  /// Playback uses [sequenceSegments] so each stage can finish, pause,
+  /// and highlight separately instead of being rushed together.
+  String get spokenPhrase => sequenceSegments.join(' ');
 
   /// Emoji fallback if the illustration asset cannot load.
   final String emoji;

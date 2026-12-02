@@ -183,5 +183,233 @@ void main() {
       completers['Find the Cat!']!.complete();
       await prompt;
     });
+    test('sequence plays stages in order with pauses and callbacks', () async {
+      final List<String> started = <String>[];
+      final List<Completer<void>> speech = <Completer<void>>[];
+      final List<Duration> pauses = <Duration>[];
+      final List<Completer<void>> pauseCompleters = <Completer<void>>[];
+      final List<int> stages = <int>[];
+      bool? finished;
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text) {
+          started.add(text);
+          final Completer<void> completer = Completer<void>();
+          speech.add(completer);
+          return completer.future;
+        },
+        stopper: () async {},
+        delay: (Duration duration) {
+          pauses.add(duration);
+          final Completer<void> completer = Completer<void>();
+          pauseCompleters.add(completer);
+          return completer.future;
+        },
+      );
+
+      final Future<bool> sequence = queue.enqueueSequence(
+        <String>['Ah, ah.', 'A.', 'Apple.'],
+        pause: const Duration(milliseconds: 350),
+        onStage: stages.add,
+        onFinished: (bool completed) => finished = completed,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Ah, ah.']);
+      expect(stages, <int>[0]);
+
+      speech[0].complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(pauses, <Duration>[const Duration(milliseconds: 350)]);
+      expect(started, <String>['Ah, ah.']);
+
+      pauseCompleters[0].complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Ah, ah.', 'A.']);
+      expect(stages, <int>[0, 1]);
+
+      speech[1].complete();
+      await Future<void>.delayed(Duration.zero);
+      pauseCompleters[1].complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Ah, ah.', 'A.', 'Apple.']);
+      expect(stages, <int>[0, 1, 2]);
+
+      speech[2].complete();
+      expect(await sequence, isTrue);
+      expect(finished, isTrue);
+      expect(queue.isSpeaking, isFalse);
+    });
+
+    test(
+      'newest sequence replaces unstarted segments without clipping',
+      () async {
+        final List<String> started = <String>[];
+        final List<Completer<void>> speech = <Completer<void>>[];
+        final SpeechQueue queue = SpeechQueue(
+          player: (String text) {
+            started.add(text);
+            final Completer<void> completer = Completer<void>();
+            speech.add(completer);
+            return completer.future;
+          },
+          stopper: () async {},
+          delay: (_) async {},
+        );
+
+        final Future<bool> first = queue.enqueueSequence(<String>[
+          'Ah, ah.',
+          'A.',
+          'Apple.',
+        ]);
+        final Future<bool> newest = queue.enqueueSequence(<String>[
+          'Da, da.',
+          'D.',
+          'Dog.',
+        ]);
+        await Future<void>.delayed(Duration.zero);
+        expect(started, <String>['Ah, ah.']);
+        expect(await first, isFalse);
+
+        speech[0].complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(started, <String>['Ah, ah.', 'Da, da.']);
+
+        speech[1].complete();
+        await Future<void>.delayed(Duration.zero);
+        speech[2].complete();
+        await Future<void>.delayed(Duration.zero);
+        speech[3].complete();
+        expect(await newest, isTrue);
+        expect(started, <String>['Ah, ah.', 'Da, da.', 'D.', 'Dog.']);
+      },
+    );
+
+    test('replaying same sequence restarts after current segment', () async {
+      final List<String> started = <String>[];
+      final List<Completer<void>> speech = <Completer<void>>[];
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text) {
+          started.add(text);
+          final Completer<void> completer = Completer<void>();
+          speech.add(completer);
+          return completer.future;
+        },
+        stopper: () async {},
+        delay: (_) async {},
+      );
+      const List<String> segments = <String>['Ah, ah.', 'A.', 'Apple.'];
+
+      final Future<bool> first = queue.enqueueSequence(segments);
+      final Future<bool> replay = queue.enqueueSequence(segments);
+      speech[0].complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(await first, isFalse);
+      expect(started, <String>['Ah, ah.', 'Ah, ah.']);
+
+      speech[1].complete();
+      await Future<void>.delayed(Duration.zero);
+      speech[2].complete();
+      await Future<void>.delayed(Duration.zero);
+      speech[3].complete();
+      expect(await replay, isTrue);
+      expect(started, <String>['Ah, ah.', 'Ah, ah.', 'A.', 'Apple.']);
+    });
+
+    test('praise and sequences never clip each other', () async {
+      final List<String> started = <String>[];
+      final List<Completer<void>> speech = <Completer<void>>[];
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text) {
+          started.add(text);
+          final Completer<void> completer = Completer<void>();
+          speech.add(completer);
+          return completer.future;
+        },
+        stopper: () async {},
+        delay: (_) async {},
+      );
+
+      final Future<void> praise = queue.enqueue('Awesome!', protected: true);
+      final Future<bool> sequence = queue.enqueueSequence(<String>[
+        'Ah, ah.',
+        'A.',
+        'Apple.',
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Awesome!']);
+
+      speech[0].complete();
+      await praise;
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Awesome!', 'Ah, ah.']);
+
+      final Future<void> laterPraise = queue.enqueue(
+        'Brilliant!',
+        protected: true,
+      );
+      speech[1].complete();
+      await Future<void>.delayed(Duration.zero);
+      speech[2].complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Awesome!', 'Ah, ah.', 'A.', 'Apple.']);
+      speech[3].complete();
+      expect(await sequence, isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(started.last, 'Brilliant!');
+      speech[4].complete();
+      await laterPraise;
+    });
+
+    test('clearPending during pause cancels remaining sequence', () async {
+      final List<String> started = <String>[];
+      final Completer<void> first = Completer<void>();
+      final Completer<void> pause = Completer<void>();
+      bool? finished;
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text) {
+          started.add(text);
+          return first.future;
+        },
+        stopper: () async {},
+        delay: (_) => pause.future,
+      );
+
+      final Future<bool> sequence = queue.enqueueSequence(<String>[
+        'Ah, ah.',
+        'A.',
+        'Apple.',
+      ], onFinished: (bool completed) => finished = completed);
+      first.complete();
+      await Future<void>.delayed(Duration.zero);
+      queue.clearPending();
+      expect(await sequence, isFalse);
+      expect(finished, isFalse);
+      pause.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(started, <String>['Ah, ah.']);
+      expect(queue.isSpeaking, isFalse);
+    });
+
+    test('explicit stop clears sequence and calls finished false', () async {
+      final Completer<void> current = Completer<void>();
+      bool stopped = false;
+      bool? finished;
+      final SpeechQueue queue = SpeechQueue(
+        player: (_) => current.future,
+        stopper: () async => stopped = true,
+        delay: (_) async {},
+      );
+
+      final Future<bool> sequence = queue.enqueueSequence(<String>[
+        'Ah, ah.',
+        'A.',
+        'Apple.',
+      ], onFinished: (bool completed) => finished = completed);
+      await queue.stop();
+      expect(await sequence, isFalse);
+      expect(finished, isFalse);
+      expect(stopped, isTrue);
+      expect(queue.isSpeaking, isFalse);
+      expect(queue.hasPending, isFalse);
+    });
   });
 }

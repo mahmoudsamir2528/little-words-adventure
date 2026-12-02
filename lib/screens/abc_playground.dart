@@ -23,7 +23,8 @@ import '../widgets/world_decor.dart';
 ///
 /// Two modes, both spoken and icon-driven (no reading required):
 /// - **Explore:** big A–Z letter tiles. Tapping a letter shows it huge
-///   with clean helper text ("A is for Apple") and says it out loud.
+///   with clean helper text ("A is for Apple") and plays a staged
+///   sound -> letter -> example-word sequence with synced highlights.
 /// - **Find it!:** Finn asks for a letter by sound ("Can you find B?")
 ///   and the child taps the right tile from four big choices. A star
 ///   per correct find; gentle encouragement (and a wiggle hint on the
@@ -36,6 +37,8 @@ class AbcPlaygroundScreen extends StatefulWidget {
 }
 
 enum _AbcMode { explore, find }
+
+enum _LetterSequenceStage { sound, letter, example }
 
 class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   static const int _totalRounds = 5;
@@ -58,6 +61,9 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   Timer? _revertTimer;
   AudioService? _audioService;
   bool _welcomed = false;
+  _LetterSequenceStage? _sequenceStage;
+  String? _sequenceLetter;
+  int _sequenceToken = 0;
 
   @override
   void initState() {
@@ -65,9 +71,11 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     // Finn welcomes the child out loud shortly after the game opens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 600), () {
-        if (!mounted || _welcomed) return;
+        if (!mounted || _welcomed || _mode != _AbcMode.explore) return;
         _welcomed = true;
-        _audio.speak(_prompt);
+        // If the child has already tapped a letter, do not let the
+        // delayed welcome supersede the learning sequence.
+        if (_selected == null) _audio.speak(_prompt);
       });
     });
   }
@@ -80,8 +88,12 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
 
   @override
   void dispose() {
-    // Drop only a stale queued prompt; praise already speaking is
-    // allowed to finish instead of being clipped by navigation.
+    _sequenceToken += 1;
+    _sequenceStage = null;
+    _sequenceLetter = null;
+    // Drop stale queued speech/unstarted sequence segments; the
+    // segment or praise already speaking is allowed to finish instead
+    // of being clipped by navigation.
     _audioService?.clearPendingSpeech();
     _revertTimer?.cancel();
     super.dispose();
@@ -102,11 +114,15 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
 
   void _switchMode(_AbcMode mode) {
     if (mode == _mode) return;
+    _sequenceToken += 1;
+    _audio.clearPendingSpeech();
     _audio.playPop();
     setState(() {
       _mode = mode;
       _celebrating = false;
       _acceptingInput = true;
+      _sequenceStage = null;
+      _sequenceLetter = null;
     });
     if (mode == _AbcMode.find) {
       _roundStars = 0;
@@ -123,12 +139,43 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   }
 
   void _onLetterTap(LetterWord letterWord) {
+    final int token = ++_sequenceToken;
     setState(() {
       _selected = letterWord;
       _finn = MascotExpression.happy;
       _prompt = letterWord.helperText;
+      _sequenceStage = null;
+      _sequenceLetter = letterWord.letter;
     });
-    _audio.speak(letterWord.spokenPhrase);
+    _audio.speakSequence(
+      letterWord.sequenceSegments,
+      onStage: (int stageIndex) {
+        if (!mounted || token != _sequenceToken || _mode != _AbcMode.explore) {
+          return;
+        }
+        final _LetterSequenceStage stage =
+            _LetterSequenceStage.values[stageIndex];
+        setState(() {
+          _sequenceStage = stage;
+          _sequenceLetter = letterWord.letter;
+          _prompt = switch (stage) {
+            _LetterSequenceStage.sound => 'Listen…',
+            _LetterSequenceStage.letter => letterWord.letter,
+            _LetterSequenceStage.example => letterWord.word,
+          };
+        });
+      },
+      onFinished: (_) {
+        if (!mounted || token != _sequenceToken) return;
+        setState(() {
+          _sequenceStage = null;
+          _sequenceLetter = null;
+          if (_mode == _AbcMode.explore) {
+            _prompt = letterWord.helperText;
+          }
+        });
+      },
+    );
   }
 
   void _startFindRound() {
@@ -286,7 +333,8 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool calm = context.watch<SettingsService>().calmMode;
+    final SettingsService settings = context.watch<SettingsService>();
+    final bool calm = settings.calmMode;
     final Color accent = AppColors.islandColor(AppConstants.gameAbc, calm);
     final Color accentDeep = AppColors.deep(accent, calm);
 
@@ -330,7 +378,14 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
                   _buildModeToggle(accentDeep, calm),
                   const SizedBox(height: 10),
                   if (_mode == _AbcMode.explore)
-                    Expanded(child: _buildExplore(accent, accentDeep, calm))
+                    Expanded(
+                      child: _buildExplore(
+                        accent,
+                        accentDeep,
+                        calm,
+                        soundOn: settings.soundOn,
+                      ),
+                    )
                   else
                     Expanded(child: _buildFind(accent, accentDeep, calm)),
                 ],
@@ -406,8 +461,15 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     );
   }
 
-  Widget _buildExplore(Color accent, Color accentDeep, bool calm) {
+  Widget _buildExplore(
+    Color accent,
+    Color accentDeep,
+    bool calm, {
+    required bool soundOn,
+  }) {
     final LetterWord selected = _selected ?? alphabetWords.first;
+    final _LetterSequenceStage? stage =
+        soundOn && _sequenceLetter == selected.letter ? _sequenceStage : null;
     return Column(
       children: [
         Padding(
@@ -417,6 +479,8 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             accent: accent,
             accentDeep: accentDeep,
             calm: calm,
+            stage: stage,
+            onReplay: () => _onLetterTap(selected),
           ),
         ),
         const SizedBox(height: 12),
@@ -443,6 +507,12 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
                     emoji: letterWord.emoji,
                     imageAsset: letterWord.imageAsset,
                     selected: _selected == letterWord,
+                    speaking:
+                        soundOn &&
+                        _sequenceStage == _LetterSequenceStage.letter &&
+                        _sequenceLetter == letterWord.letter,
+                    semanticsLabel:
+                        'Letter ${letterWord.letter}, hear its sound and ${letterWord.word}',
                     accent: accent,
                     accentDeep: accentDeep,
                     calm: calm,
@@ -579,146 +649,202 @@ class _ModeButton extends StatelessWidget {
 }
 
 /// The big hero card for the selected letter (explore mode).
+///
+/// Tapping anywhere on the card replays the full sequence. The three
+/// visual areas highlight in speech order: speaker/helper cue for the
+/// sound, the big letter for the letter name, then the illustration
+/// and example word. Highlights use border + soft background + a
+/// tiny scale (never colour alone) and keep fixed geometry.
 class _LetterHero extends StatelessWidget {
   const _LetterHero({
     required this.letterWord,
     required this.accent,
     required this.accentDeep,
     required this.calm,
+    required this.stage,
+    required this.onReplay,
   });
 
   final LetterWord letterWord;
   final Color accent;
   final Color accentDeep;
   final bool calm;
+  final _LetterSequenceStage? stage;
+  final VoidCallback onReplay;
+
+  BoxDecoration _highlightDecoration(bool active, double radius) {
+    return BoxDecoration(
+      color: active
+          ? accent.withValues(alpha: calm ? 0.16 : 0.20)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: active
+          ? [
+              BoxShadow(
+                color: accent.withValues(alpha: calm ? 0.22 : 0.34),
+                blurRadius: calm ? 10 : 14,
+                spreadRadius: calm ? 0 : 1,
+              ),
+            ]
+          : const [],
+    );
+  }
+
+  // Foreground decoration keeps the ring from insetting fixed-size
+  // hero slots, preserving the exact 148dp hero geometry.
+  BoxDecoration _highlightForeground(bool active, double radius) {
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: active ? accentDeep : Colors.transparent,
+        width: 4,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      key: ValueKey<String>(letterWord.letter),
-      tween: Tween<double>(begin: calm ? 0.992 : 0.94, end: 1.0),
-      duration: Duration(milliseconds: calm ? 420 : 380),
-      curve: calm ? Curves.easeOut : Curves.easeOutBack,
-      builder: (context, value, child) =>
-          Transform.scale(scale: value, child: child),
-      child: Container(
-        height: 148,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.card(calm),
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.10),
-              blurRadius: 12,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final double letterSlotWidth = constraints.maxWidth < 340 ? 78 : 96;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: letterSlotWidth,
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.center,
-                      child: Text(
-                        letterWord.letter,
-                        style: TextStyle(
-                          fontSize: 84,
-                          fontWeight: FontWeight.w900,
-                          color: accentDeep,
-                          height: 1.0,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ),
-                Container(
-                  width: 2,
-                  margin: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 58,
-                        child: Center(
-                          child: SoftIllustration(
-                            assetPath: letterWord.imageAsset,
-                            fallbackEmoji: letterWord.emoji,
-                            size: 58,
-                            borderRadius: 18,
-                            semanticsLabel: letterWord.word,
+    final bool reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final Duration highlightDuration = reduceMotion
+        ? Duration.zero
+        : Duration(milliseconds: calm ? 420 : 260);
+    final double activeScale = reduceMotion ? 1.0 : (calm ? 1.015 : 1.035);
+
+    return PressableScale(
+      key: const ValueKey<String>('letter-hero-replay'),
+      onTap: onReplay,
+      semanticsLabel:
+          'Hear letter ${letterWord.letter} and ${letterWord.word} again',
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey<String>(letterWord.letter),
+        tween: Tween<double>(begin: calm ? 0.992 : 0.94, end: 1.0),
+        duration: Duration(milliseconds: calm ? 420 : 380),
+        curve: calm ? Curves.easeOut : Curves.easeOutBack,
+        builder: (context, value, child) =>
+            Transform.scale(scale: value, child: child),
+        child: Container(
+          height: 148,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.card(calm),
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double letterSlotWidth = constraints.maxWidth < 340
+                  ? 78
+                  : 96;
+              final bool letterActive = stage == _LetterSequenceStage.letter;
+              final bool exampleActive = stage == _LetterSequenceStage.example;
+              final bool soundActive = stage == _LetterSequenceStage.sound;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: letterSlotWidth,
+                    child: Center(
+                      child: AnimatedScale(
+                        scale: letterActive ? activeScale : 1.0,
+                        duration: highlightDuration,
+                        curve: Curves.easeOut,
+                        child: AnimatedContainer(
+                          key: const ValueKey<String>('letter-name-highlight'),
+                          duration: highlightDuration,
+                          curve: Curves.easeOut,
+                          width: letterSlotWidth - 4,
+                          height: 108,
+                          alignment: Alignment.center,
+                          decoration: _highlightDecoration(letterActive, 24),
+                          foregroundDecoration: _highlightForeground(
+                            letterActive,
+                            24,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        height: 30,
-                        child: Center(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.center,
                             child: Text(
-                              letterWord.word,
-                              style: AppTextStyles.heading.copyWith(
+                              letterWord.letter,
+                              style: TextStyle(
+                                fontSize: 84,
+                                fontWeight: FontWeight.w900,
+                                color: accentDeep,
                                 height: 1.0,
                               ),
                               textAlign: TextAlign.center,
-                              maxLines: 1,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        height: 28,
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 5,
+                    ),
+                  ),
+                  Container(
+                    width: 2,
+                    margin: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AnimatedScale(
+                          scale: exampleActive ? activeScale : 1.0,
+                          duration: highlightDuration,
+                          curve: Curves.easeOut,
+                          child: AnimatedContainer(
+                            key: const ValueKey<String>(
+                              'letter-example-highlight',
                             ),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
+                            duration: highlightDuration,
+                            curve: Curves.easeOut,
+                            height: 92,
+                            decoration: _highlightDecoration(exampleActive, 24),
+                            foregroundDecoration: _highlightForeground(
+                              exampleActive,
+                              24,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                            child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Icon(
-                                  Icons.volume_up_rounded,
-                                  size: 18,
-                                  color: accentDeep,
+                                SizedBox(
+                                  height: 58,
+                                  child: Center(
+                                    child: SoftIllustration(
+                                      assetPath: letterWord.imageAsset,
+                                      fallbackEmoji: letterWord.emoji,
+                                      size: 58,
+                                      borderRadius: 18,
+                                      semanticsLabel: letterWord.word,
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      letterWord.helperText,
-                                      style: AppTextStyles.caption.copyWith(
-                                        color: accentDeep,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.0,
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  height: 30,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        letterWord.word,
+                                        style: AppTextStyles.heading.copyWith(
+                                          height: 1.0,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
                                       ),
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
                                     ),
                                   ),
                                 ),
@@ -726,13 +852,90 @@ class _LetterHero extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: 28,
+                          child: Center(
+                            child: AnimatedScale(
+                              scale: soundActive ? activeScale : 1.0,
+                              duration: highlightDuration,
+                              curve: Curves.easeOut,
+                              child: AnimatedContainer(
+                                key: const ValueKey<String>(
+                                  'letter-sound-highlight',
+                                ),
+                                duration: highlightDuration,
+                                curve: Curves.easeOut,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(
+                                    alpha: soundActive
+                                        ? (calm ? 0.24 : 0.30)
+                                        : 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  boxShadow: soundActive
+                                      ? [
+                                          BoxShadow(
+                                            color: accent.withValues(
+                                              alpha: calm ? 0.20 : 0.30,
+                                            ),
+                                            blurRadius: calm ? 8 : 12,
+                                          ),
+                                        ]
+                                      : const [],
+                                ),
+                                foregroundDecoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: soundActive
+                                        ? accentDeep
+                                        : Colors.transparent,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.volume_up_rounded,
+                                      size: 18,
+                                      color: accentDeep,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          letterWord.helperText,
+                                          style: AppTextStyles.caption.copyWith(
+                                            color: accentDeep,
+                                            fontWeight: FontWeight.w800,
+                                            height: 1.0,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -751,6 +954,8 @@ class _LetterTile extends StatelessWidget {
     required this.calm,
     required this.onTap,
     this.selected = false,
+    this.speaking = false,
+    this.semanticsLabel,
     this.big = false,
     this.wiggleKey = 0,
   });
@@ -763,6 +968,8 @@ class _LetterTile extends StatelessWidget {
   final bool calm;
   final VoidCallback onTap;
   final bool selected;
+  final bool speaking;
+  final String? semanticsLabel;
   final bool big;
   final int wiggleKey;
 
@@ -799,11 +1006,21 @@ class _LetterTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.10),
-                blurRadius: 10,
+                color: speaking
+                    ? AppColors.star(calm).withValues(alpha: 0.45)
+                    : Colors.black.withValues(alpha: 0.10),
+                blurRadius: speaking ? 16 : 10,
+                spreadRadius: speaking ? 1 : 0,
                 offset: const Offset(0, 4),
               ),
             ],
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: speaking ? AppColors.star(calm) : Colors.transparent,
+              width: 4,
+            ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -863,7 +1080,7 @@ class _LetterTile extends StatelessWidget {
 
     return PressableScale(
       onTap: onTap,
-      semanticsLabel: 'Letter $letter',
+      semanticsLabel: semanticsLabel ?? 'Letter $letter',
       selected: selected,
       child: wiggled,
     );
