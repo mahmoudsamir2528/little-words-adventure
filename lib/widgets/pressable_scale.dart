@@ -67,12 +67,12 @@ class _PressableScaleState extends State<PressableScale> {
     final double targetScale = !_pressed || reduceMotion
         ? 1.0
         : calm
-        ? 0.985
+        ? 0.99
         : 0.96;
 
     Widget result = AnimatedScale(
       scale: targetScale,
-      duration: Duration(milliseconds: calm ? 190 : 130),
+      duration: Duration(milliseconds: calm ? 230 : 130),
       curve: calm || reduceMotion ? Curves.easeOut : Curves.easeOutBack,
       child: widget.child,
     );

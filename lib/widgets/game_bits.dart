@@ -10,9 +10,9 @@ import 'pressable_scale.dart';
 import 'star_burst.dart';
 
 /// Calm-aware pacing for celebration delays: in calm mode everything
-/// runs ~1.5x slower so the moment feels unhurried.
+/// runs ~1.65x slower so the moment feels unhurried.
 Duration gentleDuration(int milliseconds, bool calm) =>
-    Duration(milliseconds: calm ? (milliseconds * 3) ~/ 2 : milliseconds);
+    Duration(milliseconds: calm ? (milliseconds * 33) ~/ 20 : milliseconds);
 
 /// A soft tap on correct answers. Skipped in calm mode, where the
 /// experience stays still and quiet. Safe on platforms without a
@@ -50,7 +50,7 @@ class CelebrationOverlay extends StatelessWidget {
     return Positioned.fill(
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0.0, end: 1.0),
-        duration: Duration(milliseconds: calm ? 500 : 320),
+        duration: Duration(milliseconds: calm ? 600 : 320),
         curve: calm ? Curves.easeInOut : Curves.easeOutCubic,
         builder: (context, value, child) {
           return Opacity(
@@ -62,7 +62,7 @@ class CelebrationOverlay extends StatelessWidget {
           );
         },
         child: Container(
-          color: AppColors.card(calm).withValues(alpha: calm ? 0.58 : 0.45),
+          color: AppColors.card(calm).withValues(alpha: calm ? 0.64 : 0.45),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,

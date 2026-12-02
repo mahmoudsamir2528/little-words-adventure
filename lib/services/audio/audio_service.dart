@@ -52,8 +52,8 @@ class AudioService extends ChangeNotifier {
   Duration _speechTimeoutFor(String text) {
     // A generous deadlock guard only. Normal completion comes from
     // flutter_tts' future/handlers long before this expires.
-    final int base = _calmMode ? 1800 : 1600;
-    final int perCharacter = _calmMode ? 145 : 115;
+    final int base = _calmMode ? 1900 : 1600;
+    final int perCharacter = _calmMode ? 155 : 115;
     final int milliseconds = base + (text.trim().length * perCharacter);
     return Duration(milliseconds: milliseconds.clamp(2800, 12000));
   }
@@ -185,23 +185,23 @@ class AudioService extends ChangeNotifier {
     final double variation = _popCount.isEven ? 0.03 : -0.02;
     return _playSfx(
       AppConstants.sfxPop,
-      volume: _calmMode ? 0.28 : 0.42,
-      playbackRate: (_calmMode ? 0.94 : 1.0) + variation,
+      volume: _calmMode ? 0.25 : 0.42,
+      playbackRate: (_calmMode ? 0.92 : 1.0) + variation,
     );
   }
 
   /// Gentle star chime (earning a star).
   Future<void> playStar() => _playSfx(
     AppConstants.sfxStar,
-    volume: _calmMode ? 0.38 : 0.55,
-    playbackRate: _calmMode ? 0.94 : 1.0,
+    volume: _calmMode ? 0.34 : 0.55,
+    playbackRate: _calmMode ? 0.92 : 1.0,
   );
 
   /// Soft cheerful arpeggio (celebrations).
   Future<void> playCheer() => _playSfx(
     AppConstants.sfxCheer,
-    volume: _calmMode ? 0.42 : 0.60,
-    playbackRate: _calmMode ? 0.92 : 0.98,
+    volume: _calmMode ? 0.38 : 0.60,
+    playbackRate: _calmMode ? 0.90 : 0.98,
   );
 
   /// Distinct sticker-unlock celebration.
@@ -212,8 +212,8 @@ class AudioService extends ChangeNotifier {
   /// remains completely untouched.
   Future<void> playStickerUnlock() => _playSfx(
     AppConstants.sfxCheer,
-    volume: _calmMode ? 0.46 : 0.64,
-    playbackRate: _calmMode ? 0.90 : 0.94,
+    volume: _calmMode ? 0.42 : 0.64,
+    playbackRate: _calmMode ? 0.88 : 0.94,
   );
 
   /// Global mute toggle. Stops all audio immediately when muted.

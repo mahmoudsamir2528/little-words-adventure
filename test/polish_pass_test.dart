@@ -9,12 +9,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:little_words_adventure/data/words_data.dart';
 import 'package:little_words_adventure/screens/sticker_book.dart';
 import 'package:little_words_adventure/services/audio/audio_service.dart';
+import 'package:little_words_adventure/services/audio/tts_service.dart';
 import 'package:little_words_adventure/services/progress/progress_service.dart';
 import 'package:little_words_adventure/services/progress/settings_service.dart';
 import 'package:little_words_adventure/utils/app_assets.dart';
 import 'package:little_words_adventure/utils/app_colors.dart';
 import 'package:little_words_adventure/widgets/game_bits.dart';
 import 'package:little_words_adventure/widgets/mascot_widget.dart';
+import 'package:little_words_adventure/widgets/page_transitions.dart';
 import 'package:little_words_adventure/widgets/pressable_scale.dart';
 import 'package:little_words_adventure/widgets/star_burst.dart';
 
@@ -153,6 +155,34 @@ void main() {
         AppColors.deep(calmAccent, true).computeLuminance(),
         lessThan(calmAccent.computeLuminance()),
       );
+      // Calm island colours are materially less saturated, while their
+      // deep companions retain readable contrast for white labels.
+      for (final (Color normal, Color calm) in <(Color, Color)>[
+        (AppColors.lagoon, AppColors.lagoonCalm),
+        (AppColors.woods, AppColors.woodsCalm),
+        (AppColors.lake, AppColors.lakeCalm),
+        (AppColors.cove, AppColors.coveCalm),
+      ]) {
+        expect(
+          HSLColor.fromColor(calm).saturation,
+          lessThan(HSLColor.fromColor(normal).saturation - 0.08),
+        );
+        expect(AppColors.deep(calm, true).computeLuminance(), lessThan(0.22));
+      }
+      expect(gentleDuration(1000, true), const Duration(milliseconds: 1650));
+      expect(gentleDuration(1000, false), const Duration(milliseconds: 1000));
+      expect(TtsService.calmSpeechRate, lessThan(TtsService.normalSpeechRate));
+      expect(TtsService.calmPitch, lessThan(TtsService.normalPitch));
+      expect(TtsService.calmVolume, lessThan(TtsService.normalVolume));
+      final GentlePageRoute<void> calmRoute = GentlePageRoute<void>(
+        page: const SizedBox.shrink(),
+        calm: true,
+      );
+      expect(calmRoute.transitionDuration, const Duration(milliseconds: 560));
+      expect(
+        calmRoute.reverseTransitionDuration,
+        const Duration(milliseconds: 560),
+      );
     });
 
     testWidgets('calm celebration is static and shows sticker notice', (
@@ -232,9 +262,9 @@ void main() {
     gesture = await tester.startGesture(
       tester.getCenter(find.byType(PressableScale)),
     );
-    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pump(const Duration(milliseconds: 260));
     scale = tester.widget<AnimatedScale>(find.byType(AnimatedScale));
-    expect(scale.scale, closeTo(0.985, 0.001));
+    expect(scale.scale, closeTo(0.99, 0.001));
     await gesture.up();
     await tester.pump();
   });
@@ -304,6 +334,9 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('New sticker'), findsNothing);
+    expect(find.text('NEW!'), findsNothing);
 
     await tester.tap(find.text('Sunny Sun'));
     await tester.pump();

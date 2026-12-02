@@ -7,7 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// - Language: en-US
 /// - Slow, calm pace (rate ~0.45) so a 4-year-old can follow.
 /// - Slightly higher pitch (1.2) for a warm, friendly voice.
-/// - Calm mode: slower (0.36), lower pitch (1.08), and softer.
+/// - Calm mode: slower (0.34), lower pitch (1.05), and softer.
 ///
 /// [speakAndWait] is designed to be called only by `SpeechQueue`, one
 /// utterance at a time. It never stops an utterance to make room for
@@ -19,6 +19,13 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// never crash the app — errors are swallowed silently.
 class TtsService {
   TtsService({this._calmMode = false});
+
+  static const double normalSpeechRate = 0.45;
+  static const double calmSpeechRate = 0.34;
+  static const double normalPitch = 1.2;
+  static const double calmPitch = 1.05;
+  static const double normalVolume = 1.0;
+  static const double calmVolume = 0.90;
 
   final FlutterTts _tts = FlutterTts();
   bool _calmMode;
@@ -47,9 +54,9 @@ class TtsService {
 
   Future<void> _applyVoiceSettings() async {
     try {
-      await _tts.setSpeechRate(_calmMode ? 0.36 : 0.45);
-      await _tts.setPitch(_calmMode ? 1.08 : 1.2);
-      await _tts.setVolume(_calmMode ? 0.92 : 1.0);
+      await _tts.setSpeechRate(_calmMode ? calmSpeechRate : normalSpeechRate);
+      await _tts.setPitch(_calmMode ? calmPitch : normalPitch);
+      await _tts.setVolume(_calmMode ? calmVolume : normalVolume);
     } catch (_) {
       // Ignore — engine may be unavailable.
     }

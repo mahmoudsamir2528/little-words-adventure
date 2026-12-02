@@ -9,7 +9,6 @@ import '../services/progress/settings_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 import '../widgets/illustration.dart';
-import '../widgets/mascot_widget.dart';
 import '../widgets/pressable_scale.dart';
 import '../widgets/progress_bar.dart';
 
@@ -17,9 +16,10 @@ import '../widgets/progress_bar.dart';
 ///
 /// Shows total stars, progress to the next sticker, and every
 /// sticker: unlocked ones in colour, locked ones greyed out with the
-/// star count needed to earn them. The sticker unlocked most
-/// recently in this session wears a gold "NEW!" badge and gets a
-/// little Finn celebration at the top. Tapping an unlocked sticker
+/// star count needed to earn them. A genuinely new unlock is claimed
+/// exactly once when the book is entered: that visit shows only the
+/// new sticker artwork/name and a gold "NEW!" badge. Re-entering or
+/// restarting does not announce it again. Tapping an unlocked sticker
 /// pops it and says its name out loud.
 class StickerBookScreen extends StatefulWidget {
   const StickerBookScreen({super.key});
@@ -30,11 +30,29 @@ class StickerBookScreen extends StatefulWidget {
 
 class _StickerBookScreenState extends State<StickerBookScreen> {
   AudioService? _audioService;
+  List<String> _bannerStickerIds = const <String>[];
+  bool _claimedBanner = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _audioService = context.read<AudioService>();
+    if (!_claimedBanner) {
+      _claimedBanner = true;
+      // Claim in a post-frame callback rather than during build. The
+      // IDs are then held only by this screen visit; ProgressService
+      // has already recorded the unlock as announced, and consuming
+      // the queue prevents the banner/badge on every later entry.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final List<String> claimed = context
+            .read<ProgressService>()
+            .consumeStickerBookBannerIds();
+        if (claimed.isNotEmpty) {
+          setState(() => _bannerStickerIds = claimed);
+        }
+      });
+    }
   }
 
   @override
@@ -49,7 +67,6 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
     final bool calm = context.watch<SettingsService>().calmMode;
     final int totalStars = progress.totalStars;
     final Sticker? nextSticker = _nextLockedSticker(totalStars);
-    final String? newStickerId = progress.lastUnlockedStickerId;
     final bool allUnlocked = nextSticker == null;
 
     return Scaffold(
@@ -73,10 +90,12 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
                   nextMilestone: nextSticker?.starsRequired ?? totalStars,
                 ),
               ),
-              if (newStickerId != null && !allUnlocked)
-                _NewStickerBanner(stickerId: newStickerId, calm: calm)
-              else if (allUnlocked)
-                _AllCollectedBanner(calm: calm),
+              if (_bannerStickerIds.isNotEmpty)
+                _NewStickerBanner(
+                  stickerIds: _bannerStickerIds,
+                  calm: calm,
+                  allCollected: allUnlocked,
+                ),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -102,7 +121,7 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
                         return _StickerTile(
                           sticker: sticker,
                           unlocked: unlocked,
-                          isNew: sticker.id == newStickerId,
+                          isNew: _bannerStickerIds.contains(sticker.id),
                           calm: calm,
                         );
                       },
@@ -127,17 +146,35 @@ class _StickerBookScreenState extends State<StickerBookScreen> {
   }
 }
 
-/// A slim celebration strip shown when a sticker was unlocked this
-/// session: Finn cheering next to the new sticker's name.
+/// A slim celebration strip for stickers claimed as genuinely new on
+/// this Sticker Book visit.
+///
+/// It deliberately shows only the newly unlocked sticker artwork and
+/// matching name(s) — no Finn beside the reward — so the icon the
+/// child sees is unambiguously the sticker that was just earned.
 class _NewStickerBanner extends StatelessWidget {
-  const _NewStickerBanner({required this.stickerId, required this.calm});
+  const _NewStickerBanner({
+    required this.stickerIds,
+    required this.calm,
+    required this.allCollected,
+  });
 
-  final String stickerId;
+  final List<String> stickerIds;
   final bool calm;
+  final bool allCollected;
 
   @override
   Widget build(BuildContext context) {
-    final Sticker sticker = allStickers.firstWhere((s) => s.id == stickerId);
+    final List<Sticker> stickers = stickerIds
+        .map((id) => allStickers.where((s) => s.id == id).firstOrNull)
+        .whereType<Sticker>()
+        .toList();
+    if (stickers.isEmpty) return const SizedBox.shrink();
+
+    final String names = stickers.map((s) => s.name).join(' • ');
+    final String label = stickers.length == 1
+        ? 'New sticker: $names!'
+        : 'New stickers: $names!';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Container(
@@ -151,88 +188,81 @@ class _NewStickerBanner extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
+              color: Colors.black.withValues(alpha: calm ? 0.05 : 0.08),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Row(
-          children: [
-            MascotWidget(
-              expression: MascotExpression.cheer,
-              size: 56,
-              motion: MascotMotion.celebrate,
-            ),
-            const SizedBox(width: 12),
-            SoftIllustration(
-              assetPath: sticker.imageAsset,
-              fallbackEmoji: sticker.emoji,
-              size: 54,
-              borderRadius: 16,
-              semanticsLabel: sticker.name,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'New sticker: ${sticker.name}!',
-                style: AppTextStyles.speechBubble,
+        child: stickers.length <= 3
+            ? Row(
+                children: [
+                  for (final Sticker sticker in stickers) ...[
+                    SoftIllustration(
+                      assetPath: sticker.imageAsset,
+                      fallbackEmoji: sticker.emoji,
+                      size: 58,
+                      borderRadius: 17,
+                      semanticsLabel: sticker.name,
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label, style: AppTextStyles.speechBubble),
+                        if (allCollected)
+                          Text(
+                            'You collected them all! Amazing!',
+                            style: AppTextStyles.bodySoft,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final Sticker sticker in stickers)
+                        SoftIllustration(
+                          assetPath: sticker.imageAsset,
+                          fallbackEmoji: sticker.emoji,
+                          size: 46,
+                          borderRadius: 14,
+                          semanticsLabel: sticker.name,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    label,
+                    style: AppTextStyles.speechBubble,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (allCollected)
+                    Text(
+                      'You collected them all! Amazing!',
+                      style: AppTextStyles.bodySoft,
+                      textAlign: TextAlign.center,
+                    ),
+                ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Shown when every sticker is earned.
-class _AllCollectedBanner extends StatelessWidget {
-  const _AllCollectedBanner({required this.calm});
-
-  final bool calm;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.card(calm),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            MascotWidget(
-              expression: MascotExpression.cheer,
-              size: 56,
-              motion: MascotMotion.celebrate,
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'You collected them all! Amazing!',
-                style: AppTextStyles.speechBubble,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
 }
 
 /// One sticker tile. Unlocked tiles are full colour; locked ones are
-/// greyed out with a lock and the stars still needed. The newest
-/// sticker wears a gold "NEW!" badge. Tapping pops the tile and,
+/// greyed out with a lock and the stars still needed. A sticker claimed
+/// as new on this visit wears a gold "NEW!" badge. Tapping pops the tile and,
 /// when unlocked, says the sticker's name out loud.
 class _StickerTile extends StatelessWidget {
   const _StickerTile({

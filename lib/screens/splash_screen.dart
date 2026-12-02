@@ -38,14 +38,14 @@ class _SplashScreenState extends State<SplashScreen>
     final bool calm = context.read<SettingsService>().calmMode;
     _controller = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: calm ? 900 : 650),
+      duration: Duration(milliseconds: calm ? 1000 : 650),
     );
     if (calm) {
       _controller.value = 1.0;
     } else {
       _controller.forward();
     }
-    _timer = Timer(Duration(milliseconds: calm ? 1750 : 1450), _goHome);
+    _timer = Timer(Duration(milliseconds: calm ? 1900 : 1450), _goHome);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppAssetPreloader.precacheKeyImages(context);
     });
@@ -103,7 +103,7 @@ class _SplashScreenState extends State<SplashScreen>
                   opacity: curved,
                   child: ScaleTransition(
                     scale: Tween<double>(
-                      begin: calm ? 0.995 : 0.96,
+                      begin: calm ? 0.997 : 0.96,
                       end: 1.0,
                     ).animate(curved),
                     child: Padding(

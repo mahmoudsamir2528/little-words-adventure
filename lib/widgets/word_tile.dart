@@ -240,11 +240,11 @@ class WordTile extends StatelessWidget {
         ? TweenAnimationBuilder<double>(
             key: ValueKey<int>(wiggleKey),
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: Duration(milliseconds: calm ? 760 : 600),
+            duration: Duration(milliseconds: calm ? 900 : 600),
             builder: (context, value, child) {
               final double angle =
                   math.sin(value * math.pi * 2) *
-                  (calm ? 0.035 : 0.09) *
+                  (calm ? 0.02 : 0.09) *
                   (1 - value);
               return Transform.rotate(angle: angle, child: child);
             },

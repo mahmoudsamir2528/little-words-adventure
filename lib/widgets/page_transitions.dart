@@ -12,7 +12,7 @@ import '../utils/app_colors.dart';
 /// a reverse/swipe-back pop). Every page also paints its own cream
 /// background, and MaterialApp paints cream behind the Navigator.
 /// In calm mode the transition runs
-/// slower (500ms instead of 320ms) to match the gentler pacing.
+/// slower (560ms instead of 320ms) to match the gentler pacing.
 class GentlePageRoute<T> extends PageRouteBuilder<T> {
   GentlePageRoute({required Widget page, required bool calm, super.settings})
     : super(
@@ -20,8 +20,8 @@ class GentlePageRoute<T> extends PageRouteBuilder<T> {
         barrierDismissible: false,
         barrierColor: Colors.transparent,
         pageBuilder: (context, animation, secondaryAnimation) => page,
-        transitionDuration: Duration(milliseconds: calm ? 500 : 320),
-        reverseTransitionDuration: Duration(milliseconds: calm ? 500 : 320),
+        transitionDuration: Duration(milliseconds: calm ? 560 : 320),
+        reverseTransitionDuration: Duration(milliseconds: calm ? 560 : 320),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final CurvedAnimation curved = CurvedAnimation(
             parent: animation,
@@ -31,7 +31,7 @@ class GentlePageRoute<T> extends PageRouteBuilder<T> {
             opacity: curved,
             child: ScaleTransition(
               scale: Tween<double>(
-                begin: calm ? 0.995 : 0.98,
+                begin: calm ? 0.997 : 0.98,
                 end: 1.0,
               ).animate(curved),
               child: child,
@@ -50,7 +50,7 @@ Future<T?> showGentleDialog<T>({
   required bool calm,
   bool barrierDismissible = true,
 }) {
-  final Duration duration = Duration(milliseconds: calm ? 500 : 320);
+  final Duration duration = Duration(milliseconds: calm ? 560 : 320);
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -70,7 +70,7 @@ Future<T?> showGentleDialog<T>({
         opacity: curved,
         child: ScaleTransition(
           scale: Tween<double>(
-            begin: calm ? 0.99 : 0.96,
+            begin: calm ? 0.993 : 0.96,
             end: 1.0,
           ).animate(curved),
           child: child,

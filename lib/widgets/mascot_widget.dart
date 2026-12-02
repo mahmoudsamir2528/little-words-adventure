@@ -145,7 +145,7 @@ class _MascotWidgetState extends State<MascotWidget>
   }
 
   void _syncIdleMotion() {
-    _idleController.duration = Duration(milliseconds: _calm ? 4400 : 2400);
+    _idleController.duration = Duration(milliseconds: _calm ? 5200 : 2400);
     if (!widget.animate) {
       _idleController.stop();
       _idleController.value = 0;
@@ -164,8 +164,8 @@ class _MascotWidgetState extends State<MascotWidget>
     });
     _actionController.duration = Duration(
       milliseconds: switch (motion) {
-        MascotMotion.greeting => _calm ? 720 : 920,
-        MascotMotion.celebrate => _calm ? 620 : 760,
+        MascotMotion.greeting => _calm ? 820 : 920,
+        MascotMotion.celebrate => _calm ? 700 : 760,
         MascotMotion.idle => 1,
       },
     );
@@ -197,7 +197,7 @@ class _MascotWidgetState extends State<MascotWidget>
 
     final Widget fox = ClipOval(
       child: AnimatedSwitcher(
-        duration: Duration(milliseconds: calm ? 260 : 180),
+        duration: Duration(milliseconds: calm ? 320 : 180),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
         transitionBuilder: (child, animation) {
@@ -240,7 +240,7 @@ class _MascotWidgetState extends State<MascotWidget>
         border: Border.all(color: AppColors.card(calm), width: 6),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: calm ? 0.08 : 0.12),
+            color: Colors.black.withValues(alpha: calm ? 0.05 : 0.12),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -260,9 +260,9 @@ class _MascotWidgetState extends State<MascotWidget>
         // Idle breathing/bobbing. Calm Mode is almost still: less
         // than a pixel of travel and a barely perceptible breath.
         final double idle = Curves.easeInOut.transform(_idleController.value);
-        double dy = widget.animate ? -idle * (calm ? 0.8 : 3.4) : 0;
+        double dy = widget.animate ? -idle * (calm ? 0.45 : 3.4) : 0;
         double scale = widget.animate
-            ? 1.0 + (idle * (calm ? 0.002 : 0.011))
+            ? 1.0 + (idle * (calm ? 0.001 : 0.011))
             : 1.0;
         double angle = 0;
 
@@ -270,16 +270,16 @@ class _MascotWidgetState extends State<MascotWidget>
         if (_activeMotion == MascotMotion.greeting && action > 0) {
           final double wave =
               math.sin(action * math.pi * 3) * math.sin(action * math.pi);
-          angle += wave * (calm ? 0.018 : 0.045);
-          dy -= math.sin(action * math.pi) * (calm ? 1.2 : 3.5);
-          scale += math.sin(action * math.pi) * (calm ? 0.004 : 0.012);
+          angle += wave * (calm ? 0.012 : 0.045);
+          dy -= math.sin(action * math.pi) * (calm ? 0.8 : 3.5);
+          scale += math.sin(action * math.pi) * (calm ? 0.002 : 0.012);
         } else if (_activeMotion == MascotMotion.celebrate && action > 0) {
           // One soft hop with a tiny squash/settle, never a spin or
           // elastic overshoot in Calm Mode.
           final double hop = math.sin(action * math.pi);
-          dy -= hop * (calm ? 3.0 : 9.0);
-          scale += hop * (calm ? 0.008 : 0.028);
-          angle += math.sin(action * math.pi * 2) * (calm ? 0.008 : 0.022);
+          dy -= hop * (calm ? 2.0 : 9.0);
+          scale += hop * (calm ? 0.005 : 0.028);
+          angle += math.sin(action * math.pi * 2) * (calm ? 0.005 : 0.022);
         }
 
         return Transform.translate(

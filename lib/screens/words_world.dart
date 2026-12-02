@@ -343,7 +343,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
   bool _acceptingInput = true;
   bool _celebrating = false;
   String _praise = '';
-  final List<String> _newStickers = [];
+  final List<String> _celebrationStickers = [];
   Timer? _revertTimer;
   AudioService? _audioService;
 
@@ -397,7 +397,9 @@ class _WordGridScreenState extends State<_WordGridScreen> {
       AppConstants.gameWords,
     );
     if (!mounted) return;
-    _newStickers.addAll(unlocked);
+    _celebrationStickers
+      ..clear()
+      ..addAll(unlocked);
     final bool calm = context.read<SettingsService>().calmMode;
     if (unlocked.isNotEmpty) {
       Future<void>.delayed(gentleDuration(620, calm), () {
@@ -417,6 +419,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
       if (mounted) {
         setState(() {
           _celebrating = false;
+          _celebrationStickers.clear();
           _finn = MascotExpression.happy;
         });
       }
@@ -439,7 +442,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
       _finding = true;
       _roundStars = 0;
       _round = 0;
-      _newStickers.clear();
+      _celebrationStickers.clear();
     });
     _startFindRound();
   }
@@ -479,6 +482,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         _acceptingInput = false;
         _roundStars += 1;
         _celebrating = true;
+        _celebrationStickers.clear();
         _praise =
             AppConstants.praisePhrases[math.Random().nextInt(
               AppConstants.praisePhrases.length,
@@ -492,7 +496,11 @@ class _WordGridScreenState extends State<_WordGridScreen> {
       );
       if (!mounted) return;
       if (unlocked.isNotEmpty) {
-        setState(() => _newStickers.addAll(unlocked));
+        setState(() {
+          _celebrationStickers
+            ..clear()
+            ..addAll(unlocked);
+        });
         Future<void>.delayed(gentleDuration(620, calm), () {
           if (mounted) _audio.playStickerUnlock();
         });
@@ -504,6 +512,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
         if (!mounted) return;
         setState(() {
           _celebrating = false;
+          _celebrationStickers.clear();
           _finn = MascotExpression.happy;
         });
         if (_round >= _totalRounds) {
@@ -549,10 +558,6 @@ class _WordGridScreenState extends State<_WordGridScreen> {
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
-            if (_newStickers.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
-            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -586,7 +591,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
                 Navigator.of(context).pop();
                 _roundStars = 0;
                 _round = 0;
-                _newStickers.clear();
+                _celebrationStickers.clear();
                 _startFindRound();
               },
               child: const Text('Play again', style: AppTextStyles.button),
@@ -691,7 +696,7 @@ class _WordGridScreenState extends State<_WordGridScreen> {
             CelebrationOverlay(
               praise: _praise,
               calm: calm,
-              stickerIds: _newStickers,
+              stickerIds: _celebrationStickers,
             ),
         ],
       ),

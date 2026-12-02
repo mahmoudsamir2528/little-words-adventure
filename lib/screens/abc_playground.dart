@@ -54,7 +54,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
   bool _acceptingInput = true;
   bool _celebrating = false;
   String _praise = '';
-  final List<String> _newStickers = [];
+  final List<String> _celebrationStickers = [];
   Timer? _revertTimer;
   AudioService? _audioService;
   bool _welcomed = false;
@@ -111,7 +111,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
     if (mode == _AbcMode.find) {
       _roundStars = 0;
       _round = 0;
-      _newStickers.clear();
+      _celebrationStickers.clear();
       _startFindRound();
     } else {
       setState(() {
@@ -166,6 +166,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
         _acceptingInput = false;
         _roundStars += 1;
         _celebrating = true;
+        _celebrationStickers.clear();
         _praise =
             AppConstants.praisePhrases[math.Random().nextInt(
               AppConstants.praisePhrases.length,
@@ -179,7 +180,11 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
       );
       if (!mounted) return;
       if (unlocked.isNotEmpty) {
-        setState(() => _newStickers.addAll(unlocked));
+        setState(() {
+          _celebrationStickers
+            ..clear()
+            ..addAll(unlocked);
+        });
         Future<void>.delayed(gentleDuration(620, calm), () {
           if (mounted) _audio.playStickerUnlock();
         });
@@ -191,6 +196,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
         if (!mounted) return;
         setState(() {
           _celebrating = false;
+          _celebrationStickers.clear();
           _finn = MascotExpression.happy;
         });
         if (_round >= _totalRounds) {
@@ -237,10 +243,6 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
-            if (_newStickers.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
-            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -271,7 +273,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
                 Navigator.of(context).pop();
                 _roundStars = 0;
                 _round = 0;
-                _newStickers.clear();
+                _celebrationStickers.clear();
                 _startFindRound();
               },
               child: const Text('Play again', style: AppTextStyles.button),
@@ -339,7 +341,7 @@ class _AbcPlaygroundScreenState extends State<AbcPlaygroundScreen> {
             CelebrationOverlay(
               praise: _praise,
               calm: calm,
-              stickerIds: _newStickers,
+              stickerIds: _celebrationStickers,
             ),
         ],
       ),
@@ -594,8 +596,8 @@ class _LetterHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       key: ValueKey<String>(letterWord.letter),
-      tween: Tween<double>(begin: calm ? 0.985 : 0.94, end: 1.0),
-      duration: Duration(milliseconds: calm ? 320 : 380),
+      tween: Tween<double>(begin: calm ? 0.992 : 0.94, end: 1.0),
+      duration: Duration(milliseconds: calm ? 420 : 380),
       curve: calm ? Curves.easeOut : Curves.easeOutBack,
       builder: (context, value, child) =>
           Transform.scale(scale: value, child: child),
@@ -847,11 +849,11 @@ class _LetterTile extends StatelessWidget {
         ? TweenAnimationBuilder<double>(
             key: ValueKey<int>(wiggleKey),
             tween: Tween<double>(begin: 0.0, end: 1.0),
-            duration: Duration(milliseconds: calm ? 760 : 600),
+            duration: Duration(milliseconds: calm ? 900 : 600),
             builder: (context, value, child) {
               final double angle =
                   math.sin(value * math.pi * 2) *
-                  (calm ? 0.035 : 0.09) *
+                  (calm ? 0.02 : 0.09) *
                   (1 - value);
               return Transform.rotate(angle: angle, child: child);
             },

@@ -93,13 +93,13 @@ class _SkyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final Color sunColor = calm ? AppColors.calmSunny : AppColors.sunny;
     final Color cloudColor = AppColors.card(calm)
-        .withValues(alpha: calm ? 0.62 : 0.85);
+        .withValues(alpha: calm ? 0.52 : 0.85);
 
     // Sun: soft disc with short rounded rays, top-right.
     final Offset sunCenter = Offset(size.width * 0.86, size.height * 0.075);
     final double sunRadius = size.width * 0.075;
     final Paint rayPaint = Paint()
-      ..color = sunColor.withValues(alpha: calm ? 0.48 : 0.75)
+      ..color = sunColor.withValues(alpha: calm ? 0.38 : 0.75)
       ..strokeWidth = sunRadius * 0.16
       ..strokeCap = StrokeCap.round;
     for (int i = 0; i < 8; i++) {
@@ -202,9 +202,9 @@ class _HillsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Color backHill = (calm ? AppColors.calmMint : AppColors.mint)
-        .withValues(alpha: 0.5);
+        .withValues(alpha: calm ? 0.38 : 0.5);
     final Color frontHill = (calm ? AppColors.calmMint : AppColors.grass)
-        .withValues(alpha: 0.55);
+        .withValues(alpha: calm ? 0.42 : 0.55);
 
     // Back hill: a wide gentle arc rising from the left.
     final Path back = Path()
@@ -248,7 +248,7 @@ class _HillsPainter extends CustomPainter {
 
     // A few tiny flowers peeking out of the front hill.
     final Paint flowerPaint = Paint()
-      ..color = AppColors.card(calm).withValues(alpha: calm ? 0.55 : 0.8);
+      ..color = AppColors.card(calm).withValues(alpha: calm ? 0.42 : 0.8);
     for (final Offset spot in <Offset>[
       Offset(size.width * 0.18, size.height * 0.78),
       Offset(size.width * 0.52, size.height * 0.86),

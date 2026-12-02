@@ -50,7 +50,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
   bool _acceptingInput = true;
   bool _celebrating = false;
   String _praise = '';
-  final List<String> _newStickers = [];
+  final List<String> _celebrationStickers = [];
   Timer? _revertTimer;
   AudioService? _audioService;
   bool _welcomed = false;
@@ -154,6 +154,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
         _acceptingInput = false;
         _roundStars += 1;
         _celebrating = true;
+        _celebrationStickers.clear();
         _praise =
             AppConstants.praisePhrases[math.Random().nextInt(
               AppConstants.praisePhrases.length,
@@ -167,7 +168,11 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
       );
       if (!mounted) return;
       if (unlocked.isNotEmpty) {
-        setState(() => _newStickers.addAll(unlocked));
+        setState(() {
+          _celebrationStickers
+            ..clear()
+            ..addAll(unlocked);
+        });
         Future<void>.delayed(gentleDuration(620, calm), () {
           if (mounted) _audio.playStickerUnlock();
         });
@@ -179,6 +184,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
         if (!mounted) return;
         setState(() {
           _celebrating = false;
+          _celebrationStickers.clear();
           _finn = MascotExpression.happy;
         });
         if (_round >= _totalRounds) {
@@ -199,7 +205,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
     setState(() {
       _roundStars = 0;
       _round = 0;
-      _newStickers.clear();
+      _celebrationStickers.clear();
       _celebrating = false;
       _acceptingInput = true;
     });
@@ -236,10 +242,6 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
               style: AppTextStyles.bodySoft,
               textAlign: TextAlign.center,
             ),
-            if (_newStickers.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              StickerUnlockNotice(stickerIds: _newStickers, calm: calm),
-            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -433,7 +435,7 @@ class _ListeningLakeScreenState extends State<ListeningLakeScreen> {
             CelebrationOverlay(
               praise: _praise,
               calm: calm,
-              stickerIds: _newStickers,
+              stickerIds: _celebrationStickers,
             ),
         ],
       ),
