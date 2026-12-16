@@ -71,6 +71,7 @@ class ProgressService extends ChangeNotifier {
       AppConstants.gameWords,
       AppConstants.gameListen,
       AppConstants.gameDiscovery,
+      AppConstants.gameNumbers,
     ]) {
       _byGame[gameId] = GameProgress(
         gameId: gameId,
@@ -162,6 +163,7 @@ class ProgressService extends ChangeNotifier {
       AppConstants.gameWords,
       AppConstants.gameListen,
       AppConstants.gameDiscovery,
+      AppConstants.gameNumbers,
     ]) {
       await _prefs?.remove('$_keyStarsPrefix$gameId');
     }

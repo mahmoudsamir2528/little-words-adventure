@@ -245,6 +245,7 @@ const List<(String, String)> _gameRows = [
   (AppConstants.gameWords, 'Word Woods'),
   (AppConstants.gameListen, 'Listening Lake'),
   (AppConstants.gameDiscovery, 'Color Cove'),
+  (AppConstants.gameNumbers, 'جزيرة الأرقام (Numbers Island)'),
 ];
 
 Widget _sectionTitle(String title) {

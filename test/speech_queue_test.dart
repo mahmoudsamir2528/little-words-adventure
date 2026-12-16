@@ -12,7 +12,7 @@ void main() {
         final Map<String, Completer<void>> completers =
             <String, Completer<void>>{};
         final SpeechQueue queue = SpeechQueue(
-          player: (String text) {
+          player: (String text, String language) {
             started.add(text);
             return completers.putIfAbsent(text, Completer<void>.new).future;
           },
@@ -42,7 +42,7 @@ void main() {
       final List<String> started = <String>[];
       final Completer<void> current = Completer<void>();
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           return text == 'You found it!'
               ? current.future
@@ -67,7 +67,7 @@ void main() {
       int starts = 0;
       final Completer<void> current = Completer<void>();
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           starts += 1;
           return current.future;
         },
@@ -89,7 +89,7 @@ void main() {
       final Completer<void> current = Completer<void>();
       bool stopped = false;
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           return current.future;
         },
@@ -112,7 +112,7 @@ void main() {
       final Completer<void> current = Completer<void>();
       bool stopped = false;
       final SpeechQueue queue = SpeechQueue(
-        player: (_) => current.future,
+        player: (_, _) => current.future,
         stopper: () async => stopped = true,
       );
 
@@ -132,7 +132,7 @@ void main() {
         final List<String> started = <String>[];
         int stops = 0;
         final SpeechQueue queue = SpeechQueue(
-          player: (String text) {
+          player: (String text, String language) {
             started.add(text);
             return text == 'Stuck phrase'
                 ? Completer<void>().future
@@ -154,7 +154,7 @@ void main() {
       final Map<String, Completer<void>> completers =
           <String, Completer<void>>{};
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           return completers.putIfAbsent(text, Completer<void>.new).future;
         },
@@ -191,7 +191,7 @@ void main() {
       final List<int> stages = <int>[];
       bool? finished;
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           final Completer<void> completer = Completer<void>();
           speech.add(completer);
@@ -245,7 +245,7 @@ void main() {
         final List<String> started = <String>[];
         final List<Completer<void>> speech = <Completer<void>>[];
         final SpeechQueue queue = SpeechQueue(
-          player: (String text) {
+          player: (String text, String language) {
             started.add(text);
             final Completer<void> completer = Completer<void>();
             speech.add(completer);
@@ -287,7 +287,7 @@ void main() {
       final List<String> started = <String>[];
       final List<Completer<void>> speech = <Completer<void>>[];
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           final Completer<void> completer = Completer<void>();
           speech.add(completer);
@@ -318,7 +318,7 @@ void main() {
       final List<String> started = <String>[];
       final List<Completer<void>> speech = <Completer<void>>[];
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           final Completer<void> completer = Completer<void>();
           speech.add(completer);
@@ -365,7 +365,7 @@ void main() {
       final Completer<void> pause = Completer<void>();
       bool? finished;
       final SpeechQueue queue = SpeechQueue(
-        player: (String text) {
+        player: (String text, String language) {
           started.add(text);
           return first.future;
         },
@@ -394,7 +394,7 @@ void main() {
       bool stopped = false;
       bool? finished;
       final SpeechQueue queue = SpeechQueue(
-        player: (_) => current.future,
+        player: (_, _) => current.future,
         stopper: () async => stopped = true,
         delay: (_) async {},
       );
@@ -410,6 +410,51 @@ void main() {
       expect(stopped, isTrue);
       expect(queue.isSpeaking, isFalse);
       expect(queue.hasPending, isFalse);
+    });
+
+    test('language is passed to the player per phrase', () async {
+      final List<(String, String)> spoken = <(String, String)>[];
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text, String language) async {
+          spoken.add((text, language));
+        },
+        stopper: () async {},
+      );
+
+      await queue.enqueue('Find the Cat!');
+      await queue.enqueue('دوس على رقم خمسة', language: 'ar-EG');
+      await queue.enqueueSequence(<String>['واحد', 'اتنين'], language: 'ar-EG');
+
+      expect(spoken, <(String, String)>[
+        ('Find the Cat!', 'en-US'),
+        ('دوس على رقم خمسة', 'ar-EG'),
+        ('واحد', 'ar-EG'),
+        ('اتنين', 'ar-EG'),
+      ]);
+    });
+
+    test('same text in another language is not coalesced', () async {
+      final List<(String, String)> spoken = <(String, String)>[];
+      final Completer<void> current = Completer<void>();
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text, String language) {
+          spoken.add((text, language));
+          return spoken.length == 1 ? current.future : Future<void>.value();
+        },
+        stopper: () async {},
+      );
+
+      final Future<void> english = queue.enqueue('Five!');
+      final Future<void> arabic = queue.enqueue('Five!', language: 'ar-EG');
+      expect(identical(english, arabic), isFalse);
+
+      current.complete();
+      await english;
+      await arabic;
+      expect(spoken, <(String, String)>[
+        ('Five!', 'en-US'),
+        ('Five!', 'ar-EG'),
+      ]);
     });
   });
 }

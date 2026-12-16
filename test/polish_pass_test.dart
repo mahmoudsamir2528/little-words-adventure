@@ -26,7 +26,8 @@ class _RecordingAudioService extends AudioService {
   int stars = 0;
 
   @override
-  Future<void> speak(String text) async => spoken.add(text);
+  Future<void> speak(String text, {String language = 'en-US'}) async =>
+      spoken.add(text);
 
   @override
   Future<void> playPop() async => pops += 1;

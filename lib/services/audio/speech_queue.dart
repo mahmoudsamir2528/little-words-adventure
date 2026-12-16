@@ -1,7 +1,11 @@
 import 'dart:async';
 
-/// Plays one complete utterance and completes when it has finished.
-typedef SpeechPlayer = Future<void> Function(String text);
+/// Plays one complete utterance in [language] (a BCP-47 tag such as
+/// `en-US` or `ar-EG`) and completes when it has finished.
+typedef SpeechPlayer = Future<void> Function(String text, String language);
+
+/// Language assumed when a caller does not specify one.
+const String defaultSpeechLanguage = 'en-US';
 
 /// Stops the platform speech engine. Used only for an explicit mute/stop
 /// or after the generous completion-timeout fallback has expired.
@@ -28,12 +32,14 @@ class _SpeechSequence {
   _SpeechSequence({
     required this.segments,
     required this.pause,
+    this.language = defaultSpeechLanguage,
     this.onStage,
     this.onFinished,
   });
 
   final List<String> segments;
   final Duration pause;
+  final String language;
   final SpeechStageCallback? onStage;
   final SpeechSequenceFinished? onFinished;
   final Completer<bool> completer = Completer<bool>();
@@ -54,9 +60,15 @@ class _SpeechSequence {
 }
 
 class _SpeechRequest {
-  _SpeechRequest(this.text, {this.sequence, this.stageIndex});
+  _SpeechRequest(
+    this.text, {
+    this.language = defaultSpeechLanguage,
+    this.sequence,
+    this.stageIndex,
+  });
 
   final String text;
+  final String language;
   final _SpeechSequence? sequence;
   final int? stageIndex;
   final Completer<void> completer = Completer<void>();
@@ -139,19 +151,25 @@ class SpeechQueue {
   /// is what mode changes/navigation prompts need. The returned future
   /// completes when this phrase finishes, when it is superseded before
   /// it starts, or when the queue is stopped.
-  Future<void> enqueue(String text, {bool protected = false}) {
+  Future<void> enqueue(
+    String text, {
+    bool protected = false,
+    String language = defaultSpeechLanguage,
+  }) {
     final String phrase = text.trim();
     if (phrase.isEmpty) return Future<void>.value();
 
-    if (_current?.text == phrase) return _current!.completer.future;
-    if (_pendingProtected?.text == phrase) {
+    bool sameAs(_SpeechRequest? other) =>
+        other != null && other.text == phrase && other.language == language;
+    if (sameAs(_current)) return _current!.completer.future;
+    if (sameAs(_pendingProtected)) {
       return _pendingProtected!.completer.future;
     }
-    if (_pendingNormal?.text == phrase) {
+    if (sameAs(_pendingNormal)) {
       return _pendingNormal!.completer.future;
     }
 
-    final _SpeechRequest request = _SpeechRequest(phrase);
+    final _SpeechRequest request = _SpeechRequest(phrase, language: language);
     if (protected) {
       // A prompt queued before this praise is stale by the time the
       // praise has been earned, so it does not need to play after it.
@@ -189,6 +207,7 @@ class SpeechQueue {
   Future<bool> enqueueSequence(
     List<String> segments, {
     Duration pause = const Duration(milliseconds: 350),
+    String language = defaultSpeechLanguage,
     SpeechStageCallback? onStage,
     SpeechSequenceFinished? onFinished,
   }) {
@@ -206,6 +225,7 @@ class SpeechQueue {
     final _SpeechSequence sequence = _SpeechSequence(
       segments: cleaned,
       pause: pause,
+      language: language,
       onStage: onStage,
       onFinished: onFinished,
     );
@@ -306,6 +326,7 @@ class SpeechQueue {
       _start(
         _SpeechRequest(
           sequence.segments.first,
+          language: sequence.language,
           sequence: sequence,
           stageIndex: 0,
         ),
@@ -336,7 +357,7 @@ class SpeechQueue {
 
   Future<void> _run(_SpeechRequest request, int generation) async {
     try {
-      await _player(request.text).timeout(
+      await _player(request.text, request.language).timeout(
         _timeoutFor(request.text),
         onTimeout: () async {
           // Only reached if completion signalling failed for much
@@ -424,6 +445,7 @@ class SpeechQueue {
     _start(
       _SpeechRequest(
         sequence.segments[nextStage],
+        language: sequence.language,
         sequence: sequence,
         stageIndex: nextStage,
       ),

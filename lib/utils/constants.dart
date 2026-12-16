@@ -14,6 +14,7 @@ class AppConstants {
   static const String gameWords = 'words';
   static const String gameListen = 'listen';
   static const String gameDiscovery = 'discovery';
+  static const String gameNumbers = 'numbers';
 
   /// Mascot asset paths.
   static const String mascotHappy = 'assets/images/mascot/finn_happy.png';

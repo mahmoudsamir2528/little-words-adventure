@@ -41,11 +41,13 @@ class AppColors {
   static const Color woods = Color(0xFF58B368); // Word Woods (green)
   static const Color lake = Color(0xFF2EC4B6); // Listening Lake (teal)
   static const Color cove = Color(0xFF9B7EDE); // Color Cove (purple)
+  static const Color numbers = Color(0xFFFF9F43); // Numbers Island (orange)
 
   static const Color lagoonCalm = Color(0xFF7FB8D2);
   static const Color woodsCalm = Color(0xFF86B993);
   static const Color lakeCalm = Color(0xFF76BDB4);
   static const Color coveCalm = Color(0xFFA894CC);
+  static const Color numbersCalm = Color(0xFFF2C094);
 
   /// Warm card surface. Calm Mode is visibly softer than plain white
   /// while keeping dark text at full contrast.
@@ -91,6 +93,8 @@ class AppColors {
         return calm ? lakeCalm : lake;
       case 'discovery':
         return calm ? coveCalm : cove;
+      case 'numbers':
+        return calm ? numbersCalm : numbers;
       default:
         return calm ? calmSunny : sunny;
     }

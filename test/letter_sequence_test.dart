@@ -24,11 +24,13 @@ class _RecordingAudioService extends AudioService {
   final List<String> spoken = <String>[];
 
   @override
-  Future<void> speak(String text) async => spoken.add(text);
+  Future<void> speak(String text, {String language = 'en-US'}) async =>
+      spoken.add(text);
 
   @override
   Future<bool> speakSequence(
     List<String> segments, {
+    String language = 'en-US',
     SpeechStageCallback? onStage,
     SpeechSequenceFinished? onFinished,
   }) async {

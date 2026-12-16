@@ -287,8 +287,9 @@ class IslandScene extends StatelessWidget {
   /// (for example in a game hero banner); the circle stays centred.
   final double height;
 
-  String get _assetPath =>
-      AppAssets.islandImages[islandId] ?? AppAssets.islandImages['abc']!;
+  /// Generated island art, or null for islands drawn by the painter
+  /// fallback (Numbers Island has no generated art yet).
+  String? get _assetPath => AppAssets.islandImages[islandId];
 
   Widget _fallbackScene() {
     return Container(
@@ -341,6 +342,23 @@ class IslandScene extends StatelessWidget {
           width: size * 0.88,
           height: size * 0.42,
           child: CustomPaint(painter: const _BoldShapesPainter()),
+        );
+      case 'numbers':
+        return _IslandCueBadge(
+          size: size,
+          calm: calm,
+          child: Center(
+            child: Text(
+              '١٢٣',
+              style: TextStyle(
+                fontSize: size * 0.30,
+                height: 1.0,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFFC2570B),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
         );
       case 'abc':
       default:
@@ -418,13 +436,15 @@ class IslandScene extends StatelessWidget {
                   Positioned.fill(
                     child: Transform.scale(
                       scale: 1.14,
-                      child: Image.asset(
-                        _assetPath,
-                        fit: BoxFit.cover,
-                        alignment: Alignment.center,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _fallbackScene(),
-                      ),
+                      child: _assetPath == null
+                          ? _fallbackScene()
+                          : Image.asset(
+                              _assetPath!,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.center,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  _fallbackScene(),
+                            ),
                     ),
                   ),
                   if (calm)
@@ -619,8 +639,38 @@ class _IslandScenePainter extends CustomPainter {
         _droplets(canvas, size, white, whiteStroke);
       case 'discovery':
         _shapes(canvas, size, white, deepFill);
+      case 'numbers':
+        _numberBubbles(canvas, size, white, deepFill);
       default:
         _waves(canvas, size, whiteStroke, white);
+    }
+  }
+
+  /// Numbers Island fallback scene: soft bubbles carrying ١ ٢ ٣.
+  void _numberBubbles(Canvas canvas, Size size, Paint white, Paint deep) {
+    final List<(Offset, double, String)> bubbles = <(Offset, double, String)>[
+      (Offset(size.width * 0.30, size.height * 0.42), size.height * 0.20, '١'),
+      (Offset(size.width * 0.58, size.height * 0.30), size.height * 0.16, '٢'),
+      (Offset(size.width * 0.76, size.height * 0.56), size.height * 0.18, '٣'),
+    ];
+    for (final (Offset center, double radius, String digit) in bubbles) {
+      canvas.drawCircle(center, radius, white);
+      final TextPainter painter = TextPainter(
+        text: TextSpan(
+          text: digit,
+          style: TextStyle(
+            fontSize: radius * 1.15,
+            height: 1.0,
+            fontWeight: FontWeight.w900,
+            color: deep.color,
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      painter.paint(
+        canvas,
+        center - Offset(painter.width / 2, painter.height / 2),
+      );
     }
   }
 

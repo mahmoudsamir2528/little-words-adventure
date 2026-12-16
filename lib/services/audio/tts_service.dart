@@ -4,7 +4,9 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 /// Thin wrapper around flutter_tts with child-friendly defaults.
 ///
-/// - Language: en-US
+/// - Language: en-US by default; Arabic (`ar-EG`, falling back to
+///   `ar`) for Numbers Island phrases. The language is switched per
+///   utterance by [speakAndWait], never mid-phrase.
 /// - Slow, calm pace (rate ~0.45) so a 4-year-old can follow.
 /// - Slightly higher pitch (1.2) for a warm, friendly voice.
 /// - Calm mode: slower (0.34), lower pitch (1.05), and softer.
@@ -30,6 +32,7 @@ class TtsService {
   final FlutterTts _tts = FlutterTts();
   bool _calmMode;
   bool _ready = false;
+  String _language = 'en-US';
   bool _speaking = false;
   bool _calmSettingsPending = false;
   Completer<void>? _activeCompleter;
@@ -44,6 +47,7 @@ class TtsService {
       _tts.setErrorHandler((_) => _finishActive());
       await _tts.awaitSpeakCompletion(true);
       await _tts.setLanguage('en-US');
+      _language = 'en-US';
       await _applyVoiceSettings();
       _ready = true;
     } catch (_) {
@@ -84,18 +88,42 @@ class TtsService {
     }
   }
 
-  /// Speak [text] and complete only when the utterance finishes.
+  /// Switch the engine to [language] if it is not already active.
+  ///
+  /// Arabic asks for `ar-EG` first and falls back to plain `ar` when
+  /// the engine has no Egyptian voice. Best-effort: a failed switch
+  /// leaves the previous language in place and speech still plays.
+  Future<void> _ensureLanguage(String language) async {
+    if (_language == language) return;
+    try {
+      final dynamic result = await _tts.setLanguage(language);
+      if (result == 1) {
+        _language = language;
+        return;
+      }
+      if (language.startsWith('ar')) {
+        final dynamic fallback = await _tts.setLanguage('ar');
+        if (fallback == 1) _language = 'ar';
+      }
+    } catch (_) {
+      // Keep the previous language; the game must keep working.
+    }
+  }
+
+  /// Speak [text] in [language] and complete only when the utterance
+  /// finishes.
   ///
   /// The caller must serialize requests (SpeechQueue does). Unlike the
   /// old implementation, this does not call stop() first: stopping was
   /// the direct cause of praise and words being clipped mid-phrase.
-  Future<void> speakAndWait(String text) async {
+  Future<void> speakAndWait(String text, String language) async {
     if (!_ready || text.trim().isEmpty) return;
 
     final Completer<void> completer = Completer<void>();
     _activeCompleter = completer;
     _speaking = true;
     try {
+      await _ensureLanguage(language);
       final Future<dynamic> platformFuture = _tts.speak(text);
       unawaited(
         platformFuture.then<void>(

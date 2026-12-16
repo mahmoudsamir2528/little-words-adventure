@@ -142,25 +142,41 @@ class AudioService extends ChangeNotifier {
     _speechQueue.clearPending();
   }
 
-  /// Speak [text] in clear, child-friendly English.
+  /// Arabic voice tag for Numbers Island (`ar-EG`, with the TTS
+  /// layer falling back to `ar` when no Egyptian voice exists).
+  static const String arabicLanguage = 'ar-EG';
+
+  /// Speak [text] in clear, child-friendly speech.
   ///
-  /// If Finn is already speaking, [text] becomes the single pending
-  /// phrase (replacing any older pending phrase) and starts only
-  /// after the current phrase finishes.
-  Future<void> speak(String text) {
+  /// [language] defaults to English; pass [arabicLanguage] for
+  /// Arabic phrases. If Finn is already speaking, [text] becomes
+  /// the single pending phrase (replacing any older pending
+  /// phrase) and starts only after the current phrase finishes.
+  Future<void> speak(String text, {String language = defaultSpeechLanguage}) {
     if (!_ready || _muted) return Future<void>.value();
-    return _speechQueue.enqueue(text);
+    return _speechQueue.enqueue(text, language: language);
   }
+
+  /// Speak Arabic [text] (Numbers Island prompts and counting).
+  Future<void> speakArabic(String text) =>
+      speak(text, language: arabicLanguage);
 
   /// Speak praise/encouragement with protection from supersession.
   ///
   /// If another phrase is still playing, this waits behind it; a
   /// next-round prompt queued afterwards waits behind the praise
   /// instead of replacing it.
-  Future<void> speakPraise(String text) {
+  Future<void> speakPraise(
+    String text, {
+    String language = defaultSpeechLanguage,
+  }) {
     if (!_ready || _muted) return Future<void>.value();
-    return _speechQueue.enqueue(text, protected: true);
+    return _speechQueue.enqueue(text, protected: true, language: language);
   }
+
+  /// Speak Arabic praise/encouragement with supersession protection.
+  Future<void> speakArabicPraise(String text) =>
+      speakPraise(text, language: arabicLanguage);
 
   /// Speak a staged learning sequence, such as Letter Lagoon's
   /// sound -> letter -> example word.
@@ -176,6 +192,7 @@ class AudioService extends ChangeNotifier {
   /// highlight can clear instead of getting stuck.
   Future<bool> speakSequence(
     List<String> segments, {
+    String language = defaultSpeechLanguage,
     SpeechStageCallback? onStage,
     SpeechSequenceFinished? onFinished,
   }) {
@@ -188,6 +205,7 @@ class AudioService extends ChangeNotifier {
     return _speechQueue.enqueueSequence(
       segments,
       pause: _calmMode ? calmSequencePause : normalSequencePause,
+      language: language,
       onStage: onStage,
       onFinished: onFinished,
     );

@@ -20,15 +20,17 @@ import '../widgets/world_decor.dart';
 import 'abc_playground.dart';
 import 'color_cove.dart';
 import 'listening_lake.dart';
+import 'numbers_island.dart';
 import 'parents_screen.dart';
 import 'sticker_book.dart';
 import 'words_world.dart';
 
 /// The world map — the app's home screen.
 ///
-/// Four island cards (the mini-games), Finn the Fox greeting the child,
-/// a star progress bar, the Sticker Book, and the Grown-Ups Corner
-/// (press-and-hold gate). All four games are playable (Step 2c).
+/// Five island cards (the mini-games, including the Arabic
+/// جزيرة الأرقام), Finn the Fox greeting the child, a star progress
+/// bar, the Sticker Book, and the Grown-Ups Corner (press-and-hold
+/// gate). All five games are playable.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -99,6 +101,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ).push(GentlePageRoute<void>(page: const ColorCoveScreen(), calm: calm));
       return;
     }
+    if (island.id == AppConstants.gameNumbers) {
+      Navigator.of(context).push(
+        GentlePageRoute<void>(page: const NumbersIslandScreen(), calm: calm),
+      );
+      return;
+    }
   }
 
   @override
@@ -153,21 +161,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: LayoutBuilder(
                             builder: (context, constraints) {
-                              // Exact two-row geometry: the card height is
-                              // derived from the space actually available,
-                              // with a floor that keeps the circular icon,
+                              // Exact three-row geometry (five islands in
+                              // two columns): the card height is derived
+                              // from the space actually available, with a
+                              // floor that keeps the circular icon,
                               // title, and subtitle slots from overlapping.
                               // Very short windows can scroll rather than
                               // squeezing or clipping the cards.
                               final double cardExtent =
-                                  ((constraints.maxHeight - 14) / 2)
-                                      .clamp(140.0, 188.0)
+                                  ((constraints.maxHeight - 28) / 3)
+                                      .clamp(126.0, 188.0)
                                       .toDouble();
                               final double iconSize = (cardExtent - 78)
-                                  .clamp(58.0, 88.0)
+                                  .clamp(48.0, 88.0)
                                   .toDouble();
                               final bool fits =
-                                  (cardExtent * 2) + 14 <=
+                                  (cardExtent * 3) + 28 <=
                                   constraints.maxHeight;
                               return GridView.count(
                                 crossAxisCount: 2,
@@ -363,6 +372,11 @@ const List<_Island> _islands = [
     id: AppConstants.gameDiscovery,
     title: 'Color Cove',
     subtitle: 'Colors & Shapes',
+  ),
+  _Island(
+    id: AppConstants.gameNumbers,
+    title: 'جزيرة الأرقام',
+    subtitle: 'أرقام وحساب بالعربي',
   ),
 ];
 

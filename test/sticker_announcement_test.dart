@@ -13,7 +13,7 @@ import 'package:little_words_adventure/widgets/mascot_widget.dart';
 
 class _SilentAudioService extends AudioService {
   @override
-  Future<void> speak(String text) async {}
+  Future<void> speak(String text, {String language = 'en-US'}) async {}
 
   @override
   Future<void> playPop() async {}
