@@ -102,6 +102,10 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (island.id == AppConstants.gameNumbers) {
+      // Warm the Arabic speech engine up inside this tap so the
+      // island's spoken prompts are audible on web (browsers can
+      // drop utterances issued outside a user gesture).
+      audio.warmUpSpeech(language: AudioService.arabicLanguage);
       Navigator.of(context).push(
         GentlePageRoute<void>(page: const NumbersIslandScreen(), calm: calm),
       );

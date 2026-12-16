@@ -1,4 +1,4 @@
-// Regression tests for the two Numbers Island sound bugs reported
+// Regression tests for the Numbers Island sound bugs reported
 // 2026-12-16:
 //
 // 1. The hear game (اسمع الرقم واختاره) produced no sound — its
@@ -8,6 +8,13 @@
 // 2. The voice kept saying "exclamation point" — punctuation in
 //    spoken strings was read aloud by name. No spoken string may
 //    contain punctuation or symbols.
+// 3. Round 2 (same day): the prompt was STILL silent on Mahmoud's
+//    device while tap-driven counting speech worked — the prompt
+//    was issued from a timer, outside any user gesture, where web
+//    browsers drop utterances silently. The prompt must now be
+//    spoken immediately on open as an essential (undroppable)
+//    utterance, and opening a game must warm the speech engine
+//    up inside the tap.
 //
 // A recording AudioService stands in for the platform TTS; it
 // applies the same sanitizer the real service applies, so these
@@ -30,6 +37,8 @@ import 'package:little_words_adventure/services/progress/settings_service.dart';
 class _RecordingAudioService extends AudioService {
   final List<String> spoken = <String>[];
   final List<String> spokenPraise = <String>[];
+  final List<String> spokenEssential = <String>[];
+  final List<String> warmUps = <String>[];
 
   @override
   Future<void> speak(
@@ -38,6 +47,23 @@ class _RecordingAudioService extends AudioService {
   }) async {
     final String clean = sanitizeSpeechText(text);
     if (clean.isNotEmpty) spoken.add(clean);
+  }
+
+  @override
+  Future<void> speakEssential(
+    String text, {
+    String language = defaultSpeechLanguage,
+  }) async {
+    final String clean = sanitizeSpeechText(text);
+    if (clean.isNotEmpty) {
+      spoken.add(clean);
+      spokenEssential.add(clean);
+    }
+  }
+
+  @override
+  void warmUpSpeech({String language = defaultSpeechLanguage}) {
+    warmUps.add(language);
   }
 
   @override
@@ -194,25 +220,87 @@ void main() {
   ) async {
     final _RecordingAudioService audio = await pumpHearGame(tester);
 
-    // The first prompt is spoken shortly after the screen opens.
-    await tester.pump(const Duration(milliseconds: 500));
+    // The first prompt is spoken immediately on open (no timer),
+    // as an essential utterance praise cannot swallow.
     expect(
       audio.spoken.where((String s) => s.contains('دوس على رقم')),
       hasLength(1),
       reason: 'spoken so far: ${audio.spoken}',
     );
+    expect(
+      audio.spokenEssential.where((String s) => s.contains('دوس على رقم')),
+      hasLength(1),
+    );
 
-    // The speaker button replays the prompt.
+    // The speaker button warms the engine up inside the tap and
+    // replays the prompt as essential.
     await tester.tap(find.byIcon(Icons.volume_up_rounded).first);
     await tester.pump();
+    expect(audio.warmUps, contains(AudioService.arabicLanguage));
     expect(
       audio.spoken.where((String s) => s.contains('دوس على رقم')),
+      hasLength(2),
+    );
+    expect(
+      audio.spokenEssential.where((String s) => s.contains('دوس على رقم')),
       hasLength(2),
     );
 
     expectNoPunctuationSpoken(audio);
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('opening a game from the hub warms up Arabic speech', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          SystemChannels.platform,
+          (MethodCall call) async => null,
+        );
+
+    final SettingsService settings = SettingsService();
+    final ProgressService progress = ProgressService();
+    final _RecordingAudioService audio = _RecordingAudioService();
+    await settings.init();
+    await progress.init();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsService>.value(value: settings),
+          ChangeNotifierProvider<ProgressService>.value(value: progress),
+          ChangeNotifierProvider<AudioService>.value(value: audio),
+        ],
+        child: const MaterialApp(home: NumbersIslandScreen()),
+      ),
+    );
+    await tester.pump();
+
+    // Tapping the hear-game card warms the engine up inside the
+    // tap, then the game opens and speaks its prompt at once.
+    await tester.tap(find.text('اسمع الرقم واختاره').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(audio.warmUps, contains(AudioService.arabicLanguage));
+    expect(
+      audio.spokenEssential.where((String s) => s.contains('دوس على رقم')),
+      hasLength(1),
+      reason: 'spoken so far: ${audio.spoken}',
+    );
+    expect(tester.takeException(), isNull);
+
+    // Let the hub's welcome timer fire (it stays silent while a
+    // game is open) so no timer is left pending.
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

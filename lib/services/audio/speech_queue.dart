@@ -65,12 +65,20 @@ class _SpeechRequest {
     this.language = defaultSpeechLanguage,
     this.sequence,
     this.stageIndex,
+    this.essential = false,
   });
 
   final String text;
   final String language;
   final _SpeechSequence? sequence;
   final int? stageIndex;
+
+  /// A prompt the child must hear to keep playing (e.g. the hear
+  /// game's number). An essential pending prompt is never dropped
+  /// by later praise or ordinary speech; it plays right after any
+  /// praise ahead of it. Only a newer essential prompt, an explicit
+  /// clear, or a stop replaces it.
+  final bool essential;
   final Completer<void> completer = Completer<void>();
 
   void complete() {
@@ -94,6 +102,9 @@ class _SpeechRequest {
 /// * Queued praise plays before a queued sequence. Praise requested
 ///   while a sequence is active waits until that sequence finishes, so
 ///   neither the praise nor the learning sequence is clipped.
+/// * An essential pending prompt (one the child must hear to play)
+///   is never dropped by later praise or ordinary speech; it plays
+///   immediately after any praise ahead of it.
 /// * Repeating the phrase that is already speaking (or already waiting)
 ///   is coalesced instead of being spoken twice.
 /// * [stop] is reserved for an explicit mute/dispose. [clearPending]
@@ -148,12 +159,20 @@ class SpeechQueue {
   /// has not started yet cannot be superseded by a following prompt;
   /// the prompt waits behind it. Ordinary speech uses a single
   /// latest-wins slot and supersedes unstarted sequence segments, which
-  /// is what mode changes/navigation prompts need. The returned future
-  /// completes when this phrase finishes, when it is superseded before
-  /// it starts, or when the queue is stopped.
+  /// is what mode changes/navigation prompts need.
+  ///
+  /// Set [essential] for a prompt the child must hear to keep
+  /// playing. An essential pending prompt survives later praise
+  /// (it plays immediately after that praise) and later ordinary
+  /// speech; only a newer essential prompt replaces it. This keeps
+  /// a quick wrong tap's encouragement from silently swallowing
+  /// the hear game's number prompt. The returned future completes
+  /// when this phrase finishes, when it is superseded before it
+  /// starts, or when the queue is stopped.
   Future<void> enqueue(
     String text, {
     bool protected = false,
+    bool essential = false,
     String language = defaultSpeechLanguage,
   }) {
     final String phrase = text.trim();
@@ -169,16 +188,30 @@ class SpeechQueue {
       return _pendingNormal!.completer.future;
     }
 
-    final _SpeechRequest request = _SpeechRequest(phrase, language: language);
+    final _SpeechRequest request = _SpeechRequest(
+      phrase,
+      language: language,
+      essential: essential,
+    );
     if (protected) {
       // A prompt queued before this praise is stale by the time the
-      // praise has been earned, so it does not need to play after it.
-      _pendingNormal?.complete();
-      _pendingNormal = null;
+      // praise has been earned, so it does not need to play after
+      // it — unless it is essential: the child still needs to hear
+      // it to play, so it stays queued and plays right after the
+      // praise (protected speech schedules first).
+      if (_pendingNormal?.essential != true) {
+        _pendingNormal?.complete();
+        _pendingNormal = null;
+      }
       _pendingProtected?.complete();
       _pendingProtected = request;
       _scheduleNext();
     } else {
+      // An essential pending prompt is only replaced by a newer
+      // essential prompt; ordinary speech must not swallow it.
+      if (_pendingNormal?.essential == true && !essential) {
+        return _pendingNormal!.completer.future;
+      }
       // Latest ordinary speech supersedes a queued sequence and the
       // unstarted remainder of an active sequence. The segment that
       // is already speaking is never clipped.

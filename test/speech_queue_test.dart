@@ -183,6 +183,106 @@ void main() {
       completers['Find the Cat!']!.complete();
       await prompt;
     });
+    test(
+      'essential prompt survives praise and plays right after it',
+      () async {
+        final List<String> started = <String>[];
+        final Map<String, Completer<void>> completers =
+            <String, Completer<void>>{};
+        final SpeechQueue queue = SpeechQueue(
+          player: (String text, String language) {
+            started.add(text);
+            return completers.putIfAbsent(text, Completer<void>.new).future;
+          },
+          stopper: () async {},
+        );
+
+        // The hub welcome is speaking; the hear game's number
+        // prompt queues as essential; a quick wrong tap's praise
+        // must not swallow it.
+        final Future<void> welcome = queue.enqueue('Welcome!');
+        final Future<void> prompt = queue.enqueue(
+          'Tap number five',
+          essential: true,
+        );
+        final Future<void> praise = queue.enqueue(
+          'Try again!',
+          protected: true,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(started, <String>['Welcome!']);
+
+        completers['Welcome!']!.complete();
+        await welcome;
+        await Future<void>.delayed(Duration.zero);
+        expect(started, <String>['Welcome!', 'Try again!']);
+
+        completers['Try again!']!.complete();
+        await praise;
+        await Future<void>.delayed(Duration.zero);
+        expect(started.last, 'Tap number five');
+
+        completers['Tap number five']!.complete();
+        await prompt;
+        expect(queue.isSpeaking, isFalse);
+      },
+    );
+
+    test('ordinary speech cannot replace a pending essential prompt', () async {
+      final List<String> started = <String>[];
+      final Completer<void> current = Completer<void>();
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text, String language) {
+          started.add(text);
+          return text == 'Welcome!' ? current.future : Future<void>.value();
+        },
+        stopper: () async {},
+      );
+
+      final Future<void> welcome = queue.enqueue('Welcome!');
+      final Future<void> prompt = queue.enqueue(
+        'Tap number five',
+        essential: true,
+      );
+      final Future<void> ordinary = queue.enqueue('Some other phrase');
+      expect(queue.pendingText, 'Tap number five');
+
+      current.complete();
+      await welcome;
+      await prompt;
+      await ordinary;
+      expect(started, <String>['Welcome!', 'Tap number five']);
+    });
+
+    test('a newer essential prompt replaces the older essential one', () async {
+      final List<String> started = <String>[];
+      final Completer<void> current = Completer<void>();
+      final SpeechQueue queue = SpeechQueue(
+        player: (String text, String language) {
+          started.add(text);
+          return text == 'Welcome!' ? current.future : Future<void>.value();
+        },
+        stopper: () async {},
+      );
+
+      final Future<void> welcome = queue.enqueue('Welcome!');
+      final Future<void> stale = queue.enqueue(
+        'Tap number five',
+        essential: true,
+      );
+      final Future<void> latest = queue.enqueue(
+        'Tap number seven',
+        essential: true,
+      );
+      await stale; // Superseded by the newer round's prompt.
+      expect(queue.pendingText, 'Tap number seven');
+
+      current.complete();
+      await welcome;
+      await latest;
+      expect(started, <String>['Welcome!', 'Tap number seven']);
+    });
+
     test('sequence plays stages in order with pauses and callbacks', () async {
       final List<String> started = <String>[];
       final List<Completer<void>> speech = <Completer<void>>[];

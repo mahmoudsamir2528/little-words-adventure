@@ -169,6 +169,41 @@ class AudioService extends ChangeNotifier {
   Future<void> speakArabic(String text) =>
       speak(text, language: arabicLanguage);
 
+  /// Warm the speech engine up inside a user gesture.
+  ///
+  /// Call synchronously from tap handlers (fire-and-forget). Web
+  /// browsers can silently drop utterances issued outside a user
+  /// gesture and load their voice lists late; warming up on the
+  /// tap that opens a game unlocks the engine and selects the
+  /// voice for [language], so the prompt spoken a moment later is
+  /// actually heard. A no-op while speech is playing or queued.
+  void warmUpSpeech({String language = defaultSpeechLanguage}) {
+    if (!_ready || _muted) return;
+    if (_speechQueue.isSpeaking || _speechQueue.hasPending) return;
+    unawaited(_tts.warmUp(language));
+  }
+
+  /// Speak a prompt the child must hear to keep playing.
+  ///
+  /// Essential prompts are never dropped from the queue by later
+  /// praise or ordinary speech: they play right after any praise
+  /// ahead of them. Use for game prompts such as the hear game's
+  /// number, where a silently swallowed prompt leaves the child
+  /// with nothing to play.
+  Future<void> speakEssential(
+    String text, {
+    String language = defaultSpeechLanguage,
+  }) {
+    if (!_ready || _muted) return Future<void>.value();
+    final String spoken = sanitizeSpeechText(text);
+    if (spoken.isEmpty) return Future<void>.value();
+    return _speechQueue.enqueue(spoken, essential: true, language: language);
+  }
+
+  /// Speak an essential Arabic prompt (Numbers Island).
+  Future<void> speakArabicEssential(String text) =>
+      speakEssential(text, language: arabicLanguage);
+
   /// Speak praise/encouragement with protection from supersession.
   ///
   /// If another phrase is still playing, this waits behind it; a

@@ -73,6 +73,12 @@ class _NumbersIslandScreenState extends State<NumbersIslandScreen> {
   void _openGame(NumberGameInfo game) {
     final AudioService audio = context.read<AudioService>();
     final bool calm = context.read<SettingsService>().calmMode;
+    // Warm the speech engine up inside this tap: web browsers can
+    // silently drop utterances issued outside a user gesture, and
+    // the game screen's first prompt is spoken right after
+    // navigation. Unlocking here (voice selected, silent unlock
+    // utterance) is what makes that prompt audible.
+    audio.warmUpSpeech(language: AudioService.arabicLanguage);
     audio.playPop();
     // No title speech here: it would occupy the speech queue's
     // single pending slot ahead of the game screen's first prompt,
@@ -329,7 +335,6 @@ class _NumbersGameScreenState extends State<NumbersGameScreen> {
 
   Timer? _revertTimer;
   AudioService? _audioService;
-  bool _welcomed = false;
 
   NumberGameInfo get _info =>
       numberGames.firstWhere((game) => game.kind == widget.kind);
@@ -341,26 +346,21 @@ class _NumbersGameScreenState extends State<NumbersGameScreen> {
   void initState() {
     super.initState();
     _startRound(speakPrompt: false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Speak the first prompt promptly, as one utterance with the
-      // greeting. The previous two-step chain (greeting, then a
-      // conditional replay 1.6s later) left the prompt sitting in
-      // the speech queue's single pending slot, where a wrong
-      // tap's protected praise could silently drop it — leaving
-      // the hear game with no sound at all. One utterance cannot
-      // be split that way, and _onChoiceTap replays the hear
-      // prompt after every miss as a second safety net.
-      Future<void>.delayed(const Duration(milliseconds: 450), () {
-        if (!mounted || _welcomed) return;
-        _welcomed = true;
-        if (_round == 1 && !_celebrating && _acceptingInput) {
-          final NumberQuestion? question = _question;
-          if (question != null) {
-            _audio.speakArabic('يلّا نلعب! ${question.spokenPromptAr}');
-          }
-        }
-      });
-    });
+    // Speak the first prompt immediately, as one essential
+    // utterance with the greeting. Two earlier failure modes made
+    // this prompt silent on a real device: it sat in the speech
+    // queue's single pending slot where a wrong tap's protected
+    // praise could drop it, and it was issued from a 450ms timer —
+    // outside any user gesture, where web browsers may drop
+    // utterances without a sound or an error. Now the hub tap
+    // warms the engine up inside the gesture, this prompt is
+    // essential (praise cannot swallow it), the TTS layer retries
+    // once if the utterance never starts, and _onChoiceTap replays
+    // the hear prompt after every miss as a further safety net.
+    final NumberQuestion? question = _question;
+    if (question != null) {
+      _audio.speakArabicEssential('يلّا نلعب! ${question.spokenPromptAr}');
+    }
   }
 
   @override
@@ -398,13 +398,20 @@ class _NumbersGameScreenState extends State<NumbersGameScreen> {
       _finn = MascotExpression.curious;
       _acceptingInput = true;
     });
-    if (speakPrompt) _audio.speakArabic(question.spokenPromptAr);
+    // Round prompts are essential: the child needs to hear what
+    // to do, and praise from the previous round must never swallow
+    // the next round's prompt.
+    if (speakPrompt) _audio.speakArabicEssential(question.spokenPromptAr);
   }
 
   void _replayPrompt() {
     final NumberQuestion? question = _question;
     if (question == null) return;
-    _audio.speakArabic(question.spokenPromptAr);
+    // The speaker tap is itself a user gesture: warm the engine
+    // up inside it, then speak the prompt as essential so nothing
+    // queued ahead of it can drop it.
+    _audio.warmUpSpeech(language: AudioService.arabicLanguage);
+    _audio.speakArabicEssential(question.spokenPromptAr);
   }
 
   String _correctSpeech(NumberQuestion question) {
@@ -795,13 +802,22 @@ class _NumbersGameScreenState extends State<NumbersGameScreen> {
       case NumberGameKind.hear:
         return Column(
           children: [
-            RoundIconButton(
-              icon: Icons.volume_up_rounded,
+            // The hear game is unplayable without its spoken
+            // number, so its speaker is the biggest, clearest
+            // target on the screen: a large pulsing button the
+            // child can always find to hear the number again.
+            _PulsingSpeakerButton(
               color: accentDeep,
-              semanticsLabel: 'اسمع الرقم',
+              calm: calm,
               onPressed: _replayPrompt,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            Text(
+              'اسمع الرقم',
+              style: AppTextStyles.heading.copyWith(color: accentDeep),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
             const Text(
               'دوس على السماعة واسمع الرقم، وبعدين دوس عليه تحت',
               style: AppTextStyles.bodySoft,
@@ -1325,6 +1341,111 @@ class _GentleWiggle extends StatefulWidget {
 
   @override
   State<_GentleWiggle> createState() => _GentleWiggleState();
+}
+
+/// A large, gently pulsing speaker button for the hear game.
+///
+/// The hear game lives or dies by its spoken number, so the replay
+/// control is oversized with a soft expanding ring that draws the
+/// child's eye (and finger) to it. Calm Mode keeps it still.
+class _PulsingSpeakerButton extends StatefulWidget {
+  const _PulsingSpeakerButton({
+    required this.color,
+    required this.calm,
+    required this.onPressed,
+  });
+
+  final Color color;
+  final bool calm;
+  final VoidCallback onPressed;
+
+  @override
+  State<_PulsingSpeakerButton> createState() => _PulsingSpeakerButtonState();
+}
+
+class _PulsingSpeakerButtonState extends State<_PulsingSpeakerButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
+    if (!widget.calm) _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PulsingSpeakerButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.calm) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 132,
+      height: 132,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final double t = widget.calm ? 0 : _controller.value;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 104 + (28 * t),
+                height: 104 + (28 * t),
+                decoration: BoxDecoration(
+                  color: widget.color.withValues(alpha: 0.18 * (1 - t)),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              child!,
+            ],
+          );
+        },
+        child: PressableScale(
+          child: Container(
+            width: 104,
+            height: 104,
+            decoration: BoxDecoration(
+              color: widget.color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: IconButton(
+              tooltip: 'اسمع الرقم',
+              icon: const Icon(
+                Icons.volume_up_rounded,
+                size: 52,
+                color: Colors.white,
+              ),
+              onPressed: widget.onPressed,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _GentleWiggleState extends State<_GentleWiggle>
