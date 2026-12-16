@@ -44,6 +44,12 @@ class _NumbersIslandScreenState extends State<NumbersIslandScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future<void>.delayed(const Duration(milliseconds: 600), () {
         if (!mounted || _welcomed) return;
+        // Only greet while the hub is actually on screen. If the
+        // child already tapped into a game, this welcome would sit
+        // in front of that game's prompt in the speech queue and
+        // delay (or, via a praise supersession, swallow) it — the
+        // hear game is unplayable until its prompt is spoken.
+        if (ModalRoute.of(context)?.isCurrent != true) return;
         _welcomed = true;
         context.read<AudioService>().speakArabic(
           'أهلاً بيك في جزيرة الأرقام! اختار لعبة يلّا نلعب!',
@@ -68,7 +74,11 @@ class _NumbersIslandScreenState extends State<NumbersIslandScreen> {
     final AudioService audio = context.read<AudioService>();
     final bool calm = context.read<SettingsService>().calmMode;
     audio.playPop();
-    audio.speakArabic(game.titleAr);
+    // No title speech here: it would occupy the speech queue's
+    // single pending slot ahead of the game screen's first prompt,
+    // and a praise queued in between could drop that prompt
+    // entirely. The game screen speaks its prompt as soon as it
+    // opens, which is what the child needs to start playing.
     Navigator.of(context).push(
       GentlePageRoute<void>(
         page: NumbersGameScreen(kind: game.kind),
@@ -332,15 +342,23 @@ class _NumbersGameScreenState extends State<NumbersGameScreen> {
     super.initState();
     _startRound(speakPrompt: false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future<void>.delayed(const Duration(milliseconds: 600), () {
+      // Speak the first prompt promptly, as one utterance with the
+      // greeting. The previous two-step chain (greeting, then a
+      // conditional replay 1.6s later) left the prompt sitting in
+      // the speech queue's single pending slot, where a wrong
+      // tap's protected praise could silently drop it — leaving
+      // the hear game with no sound at all. One utterance cannot
+      // be split that way, and _onChoiceTap replays the hear
+      // prompt after every miss as a second safety net.
+      Future<void>.delayed(const Duration(milliseconds: 450), () {
         if (!mounted || _welcomed) return;
         _welcomed = true;
-        _audio.speakArabic('يلّا نلعب!');
-        Future<void>.delayed(const Duration(milliseconds: 1600), () {
-          if (mounted && _round == 1 && !_celebrating && _acceptingInput) {
-            _replayPrompt();
+        if (_round == 1 && !_celebrating && _acceptingInput) {
+          final NumberQuestion? question = _question;
+          if (question != null) {
+            _audio.speakArabic('يلّا نلعب! ${question.spokenPromptAr}');
           }
-        });
+        }
       });
     });
   }
@@ -459,7 +477,21 @@ class _NumbersGameScreenState extends State<NumbersGameScreen> {
         numbersTryAgainAr[_random.nextInt(numbersTryAgainAr.length)],
       );
       _setFinn(MascotExpression.encourage, revertAfterMs: 1800);
-      if (_misses == 2) {
+      if (question.kind == NumberGameKind.hear) {
+        // The hear game lives or dies by its spoken prompt: a miss
+        // may mean the prompt was never heard (a protected praise
+        // can supersede a still-queued prompt), so always say the
+        // number again after the encouragement.
+        final int round = _round;
+        Future<void>.delayed(const Duration(milliseconds: 1600), () {
+          if (mounted &&
+              _round == round &&
+              _acceptingInput &&
+              !_celebrating) {
+            _replayPrompt();
+          }
+        });
+      } else if (_misses == 2) {
         // Gentle hint after the second miss: the correct card glows
         // (see _NumeralChoiceCard.hinted), and the count game counts
         // along out loud so the child hears the path to the answer.

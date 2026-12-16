@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_tts/flutter_tts.dart';
 
+import 'speech_text.dart';
+
 /// Thin wrapper around flutter_tts with child-friendly defaults.
 ///
 /// - Language: en-US by default; Arabic (`ar-EG`, falling back to
@@ -117,14 +119,19 @@ class TtsService {
   /// old implementation, this does not call stop() first: stopping was
   /// the direct cause of praise and words being clipped mid-phrase.
   Future<void> speakAndWait(String text, String language) async {
-    if (!_ready || text.trim().isEmpty) return;
+    // Final guard: punctuation/symbols must never reach the engine,
+    // because some voices pronounce them by name ("exclamation
+    // point"). AudioService already sanitizes; this keeps the
+    // guarantee even if a future caller bypasses it.
+    final String spoken = sanitizeSpeechText(text);
+    if (!_ready || spoken.isEmpty) return;
 
     final Completer<void> completer = Completer<void>();
     _activeCompleter = completer;
     _speaking = true;
     try {
       await _ensureLanguage(language);
-      final Future<dynamic> platformFuture = _tts.speak(text);
+      final Future<dynamic> platformFuture = _tts.speak(spoken);
       unawaited(
         platformFuture.then<void>(
           (_) => _finishActive(),

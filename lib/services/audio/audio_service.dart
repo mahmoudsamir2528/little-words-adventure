@@ -7,6 +7,7 @@ import '../../models/app_settings.dart';
 import '../../utils/app_assets.dart';
 import '../../utils/constants.dart';
 import 'speech_queue.dart';
+import 'speech_text.dart';
 import 'tts_service.dart';
 
 /// Central audio service for the whole app.
@@ -152,9 +153,16 @@ class AudioService extends ChangeNotifier {
   /// Arabic phrases. If Finn is already speaking, [text] becomes
   /// the single pending phrase (replacing any older pending
   /// phrase) and starts only after the current phrase finishes.
+  ///
+  /// The spoken form is sanitized first (see [sanitizeSpeechText]):
+  /// punctuation and symbols are never sent to the speech engine,
+  /// because some voices read them aloud by name ("exclamation
+  /// point"). A symbols-only string says nothing.
   Future<void> speak(String text, {String language = defaultSpeechLanguage}) {
     if (!_ready || _muted) return Future<void>.value();
-    return _speechQueue.enqueue(text, language: language);
+    final String spoken = sanitizeSpeechText(text);
+    if (spoken.isEmpty) return Future<void>.value();
+    return _speechQueue.enqueue(spoken, language: language);
   }
 
   /// Speak Arabic [text] (Numbers Island prompts and counting).
@@ -171,7 +179,9 @@ class AudioService extends ChangeNotifier {
     String language = defaultSpeechLanguage,
   }) {
     if (!_ready || _muted) return Future<void>.value();
-    return _speechQueue.enqueue(text, protected: true, language: language);
+    final String spoken = sanitizeSpeechText(text);
+    if (spoken.isEmpty) return Future<void>.value();
+    return _speechQueue.enqueue(spoken, protected: true, language: language);
   }
 
   /// Speak Arabic praise/encouragement with supersession protection.
@@ -203,7 +213,7 @@ class AudioService extends ChangeNotifier {
       return Future<bool>.value(false);
     }
     return _speechQueue.enqueueSequence(
-      segments,
+      segments.map(sanitizeSpeechText).toList(growable: false),
       pause: _calmMode ? calmSequencePause : normalSequencePause,
       language: language,
       onStage: onStage,
